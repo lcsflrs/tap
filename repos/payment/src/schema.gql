@@ -1,0 +1,50 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+input CreateOrderInput {
+  customerId: Int!
+  installments: Int!
+  items: [OrderItemInput!]!
+  shopId: Int!
+}
+
+type CreatedOrder {
+  id: String!
+  status: OrderStatus!
+  totalInCents: Int!
+}
+
+type Mutation {
+  """Cadastra um pedido e publica order.created"""
+  createOrder(input: CreateOrderInput!): CreatedOrder!
+}
+
+input OrderItemInput {
+  productPriceInCents: Int!
+  quantity: Int!
+  shopProduct: ShopProductInput!
+}
+
+enum OrderStatus {
+  CANCELLED
+  INVENTORY_FAILED
+  INVENTORY_RESERVED
+  PAYMENT_APPROVED
+  PAYMENT_FAILED
+  PENDING
+  SHIPMENT_FAILED
+  SHIPPED
+}
+
+type Query {
+  """Health check"""
+  health: String!
+}
+
+input ShopProductInput {
+  id: String!
+  name: String!
+  priceInCents: Int!
+  shopId: Int!
+}

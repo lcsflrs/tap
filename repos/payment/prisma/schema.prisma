@@ -1,0 +1,69 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// -----------------------------------------------
+// Domain Models
+// -----------------------------------------------
+
+model Order {
+  id           String      @id @default(uuid())
+  customerId   String
+  shopId       Int
+  installments Int         @default(1)
+  status       OrderStatus @default(PENDING)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  items     OrderItem[]
+  eventLogs EventLog[]
+}
+
+model OrderItem {
+  id               String @id @default(uuid())
+  orderId          String
+  productId        String
+  productName      String
+  quantity         Int
+  unitPriceInCents Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+enum OrderStatus {
+  PENDING
+  PAYMENT_APPROVED
+  PAYMENT_FAILED
+  INVENTORY_RESERVED
+  INVENTORY_FAILED
+  SHIPPED
+  SHIPMENT_FAILED
+  CANCELLED
+}
+
+model EventLog {
+  id            String   @id @default(uuid())
+  eventId       String   @unique
+  eventType     String
+  eventVersion  Int      @default(1)
+  producer      String
+  correlationId String
+  causationId   String?
+  payload       Json
+  metadata      Json?
+  occurredAt    DateTime @default(now())
+
+  orderId String?
+  order   Order?  @relation(fields: [orderId], references: [id])
+
+  @@index([correlationId])
+  @@index([eventType])
+}
