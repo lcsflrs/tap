@@ -1,0 +1,41 @@
+import { ClsPluginTransactional } from '@nestjs-cls/transactional';
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { Module } from '@nestjs/common';
+import { CqrsModule } from '@nestjs/cqrs';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ClsModule } from 'nestjs-cls';
+import { join } from 'path';
+import { PrismaModule } from 'src/infrastructure/prisma/prisma.module';
+import { PrismaClient } from '../../generated/prisma/client';
+import { ApplicationModule } from '../application/application.module';
+import { EntrypointModule } from '../infrastructure/entrypoint/entrypoint.module';
+import { InfrastructureModule } from '../infrastructure/infrastructure.module';
+import { HealthResolver } from './health.resolver';
+
+@Module({
+  imports: [
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
+      sortSchema: true,
+    }),
+    ClsModule.forRoot({
+      plugins: [
+        new ClsPluginTransactional({
+          imports: [PrismaModule],
+          adapter: new TransactionalAdapterPrisma({
+            prismaInjectionToken: PrismaClient,
+            sqlFlavor: 'postgresql',
+          }),
+        }),
+      ],
+    }),
+    CqrsModule.forRoot(),
+    InfrastructureModule,
+    ApplicationModule,
+    EntrypointModule,
+  ],
+  providers: [HealthResolver],
+})
+export class AppModule {}

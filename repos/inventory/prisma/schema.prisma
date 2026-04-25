@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// -----------------------------------------------
+// Aggregates / State
+// -----------------------------------------------
+
+model InventoryReservation {
+  id           String                     @id @default(uuid())
+  orderId      String                     @unique
+  status       InventoryReservationStatus @default(RESERVED)
+  failureReason String?
+  createdAt    DateTime                   @default(now())
+  updatedAt    DateTime                   @updatedAt
+
+  items         InventoryReservationItem[]
+  domainEvents  InventoryDomainEvent[]
+}
+
+model InventoryReservationItem {
+  id            String @id @default(uuid())
+  reservationId String
+  productId     String
+  productName   String
+  quantity      Int
+
+  reservation InventoryReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+}
+
+enum InventoryReservationStatus {
+  RESERVED
+  FAILED
+}
+
+// -----------------------------------------------
+// Domain Event Stream (append-only, replay / sourcing)
+// -----------------------------------------------
+
+model InventoryDomainEvent {
+  id               String   @id @default(uuid())
+  aggregateType    String   @default("InventoryReservation")
+  aggregateId      String
+  aggregateVersion Int
+  eventType        String
+  eventVersion     Int      @default(1)
+  payload          Json
+  occurredAt       DateTime @default(now())
+
+  reservation    InventoryReservation @relation(fields: [aggregateId], references: [id], onDelete: Cascade)
+  outboxMessages MessageOutbox[]
+
+  @@unique([aggregateId, aggregateVersion])
+  @@index([aggregateId, occurredAt])
+  @@index([eventType])
+}
+
+// -----------------------------------------------
+// Transactional Outbox (publication guarantee)
+// -----------------------------------------------
+
+model MessageOutbox {
+  id            String       @id @default(uuid())
+  domainEventId String?
+  routingKey    String
+  envelope      Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  lastError     String?
+  correlationId String
+  causationId   String?
+  createdAt     DateTime     @default(now())
+  publishedAt   DateTime?
+
+  domainEvent InventoryDomainEvent? @relation(fields: [domainEventId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([correlationId])
+  @@index([routingKey])
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}

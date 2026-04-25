@@ -1,0 +1,137 @@
+---
+description: Convenções canônicas para eventos, outbox, command handlers e consumers nos serviços order/payment/inventory
+globs: repos/{order,payment,inventory}/src/domain/events/**,repos/{order,payment,inventory}/src/application/@shared/domain-event*,repos/{order,payment,inventory}/src/application/**/commands/**,repos/{order,payment,inventory}/src/application/**/*consumer*,repos/{order,payment,inventory}/src/infrastructure/events/**,repos/{order,payment,inventory}/src/infrastructure/outbox/**,repos/{order,payment,inventory}/prisma/schema.prisma
+alwaysApply: false
+---
+
+# Convenções de eventos (order / payment / inventory)
+
+Leia `events-overview.mdc` primeiro para o mapa geral.
+
+## Regra de ouro
+
+> **Nunca** publique direto no RabbitMQ a partir de um handler. **Sempre** via
+> `DomainEventPublisher.publishFrom(aggregate, ctx)` dentro de um método
+> `@Transactional()`. O `OutboxWorkerService` é quem fala com o broker.
+
+```ts
+// ❌ BAD — publica fora da TX; se o DB falhar, evento já foi
+await this.rabbitmq.publish('payment.approved', envelope);
+
+// ✅ GOOD — append no event store + enqueue no outbox na mesma TX do save
+@Transactional()
+async execute(cmd: ApprovePaymentCommand) {
+  const payment = Payment.approveForOrder(id, orderId, total, installments);
+  await this.paymentRepository.save(payment);
+  const { correlationId } = await this.domainEventPublisher.publishFrom(payment, {
+    producer: 'payment-service',
+    correlationId: cmd.correlationId,
+    causationId: cmd.causationId,
+  });
+}
+```
+
+## Adicionar um evento novo (checklist)
+
+1. **Routing key** em `src/domain/events/routing-keys.ts` — `context.verb` em kebab
+   (`order.created`, `payment.failed`, `inventory.reserved`).
+2. **Payload** em `src/domain/events/<name>.payload.ts` — só tipos serializáveis
+   (strings, numbers, booleans, ISO dates, arrays/objects simples).
+3. **Event class** em `src/domain/events/<name>.event.ts` estendendo
+   `DomainEvent<TPayload>`, com `EVENT_TYPE`/`EVENT_VERSION` estáticos e
+   `aggregateType`/`aggregateId`/`toPayload()`.
+4. **Aggregate** chama `this.apply(new FooEvent(...))` no factory/método que causa o fato.
+5. Nada a mudar em `PrismaDomainEventStore` nem no `OutboxWorkerService` — eles
+   são genéricos.
+
+## Consumer fino (template)
+
+Consumer **não** tem lógica de domínio. Ele valida, mapeia e dispara comando.
+
+```ts
+@Injectable()
+export class OrderCreatedConsumer implements OnModuleInit {
+  private readonly logger = new Logger(OrderCreatedConsumer.name);
+  constructor(
+    private readonly rabbitmq: RabbitmqService,
+    private readonly commandBus: CommandBus,
+  ) {}
+
+  async onModuleInit() {
+    await this.rabbitmq.subscribe(
+      'payment.order.created',                    // fila única por (serviço, evento)
+      [ORDER_CREATED_ROUTING_KEY],
+      async (msg) => {
+        const envelope = parseDomainEventEnvelope<OrderCreatedPayload>(msg);
+        if (!envelope || envelope.eventType !== ORDER_CREATED_ROUTING_KEY) {
+          this.logger.warn('Invalid order.created envelope; dropping');
+          return;                                 // ack silencioso — não envia p/ DLQ
+        }
+        await this.commandBus.execute(
+          new ApprovePaymentCommand(
+            envelope.payload.orderId,
+            envelope.payload.totalInCents,
+            envelope.payload.installments,
+            envelope.correlationId,               // SEMPRE propagar
+            envelope.eventId,                     // vira causationId no próximo evento
+          ),
+        );
+      },
+    );
+  }
+}
+```
+
+Nome da fila: **`<service>.<routing-key>`** (ex.: `payment.order.created`,
+`inventory.order.created`). Cada serviço tem a sua fila — não compartilhe.
+
+## Command handler (template)
+
+```ts
+@CommandHandler(ApprovePaymentCommand)
+export class ApprovePaymentHandler implements ICommandHandler<ApprovePaymentCommand> {
+  constructor(
+    private readonly paymentRepository: PaymentRepository,
+    private readonly domainEventPublisher: DomainEventPublisher,
+  ) {}
+
+  @Transactional()                                // << obrigatório
+  async execute(cmd: ApprovePaymentCommand) {
+    const payment = Payment.approveForOrder(/* ... */);
+    await this.paymentRepository.save(payment);   // usa txHost.tx.* (Prisma transacional)
+    await this.domainEventPublisher.publishFrom(payment, {
+      producer: '<service>-service',
+      correlationId: cmd.correlationId,           // << propagar
+      causationId: cmd.causationId,               // << eventId que causou
+    });
+  }
+}
+```
+
+## Versionamento (`eventVersion`)
+
+- Campos novos **opcionais** → NÃO bumpar `EVENT_VERSION` (compatível).
+- Mudança de tipo / remoção / renomear / mudança semântica → **bumpar**
+  `EVENT_VERSION` para 2 e manter consumers capazes de ler v1 **e** v2 durante
+  a migração.
+
+## Schema Prisma — anatomia obrigatória
+
+Cada serviço de domínio tem **exatamente** esses 3 blocos no `prisma/schema.prisma`:
+
+1. Agregado(s) de estado (ex.: `Order`, `Payment`, `InventoryReservation`).
+2. `<Aggregate>DomainEvent` — event store por agregado, com
+   `@@unique([aggregateId, aggregateVersion])`.
+3. `MessageOutbox` + enum `OutboxStatus { PENDING, PUBLISHED, FAILED }` com
+   `@@index([status, createdAt])`.
+
+Não compartilhar schema PG entre serviços: `DATABASE_URL=...?schema=<service>`.
+
+## Proibições
+
+- ❌ `rabbitmq.publish(...)` direto em handler / resolver / service de domínio.
+- ❌ Consumer chamando repositório/Prisma direto. Sempre via `CommandBus`.
+- ❌ `correlationId` gerado dentro do handler quando a mensagem veio de fora —
+  propague o do envelope.
+- ❌ Lógica de negócio em resolvers GraphQL — use CQRS (`CommandBus`/`QueryBus`).
+- ❌ Campos não-serializáveis em payloads (Date objects, classes, `undefined`).

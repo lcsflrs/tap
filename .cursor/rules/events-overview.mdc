@@ -1,0 +1,85 @@
+---
+description: Visão geral da arquitetura orientada a eventos (EDA) do monorepo tap-eda
+alwaysApply: true
+---
+
+# Eventos no tap-eda — overview
+
+Monorepo com 4 serviços NestJS independentes. `order`, `payment` e `inventory`
+são os serviços de domínio e seguem **o mesmo padrão canônico** de eventos.
+
+## Serviços e responsabilidades
+
+| Serviço       | Porta | Schema PG     | Papel |
+|---------------|-------|---------------|-------|
+| `api-gateway` | 4001  | —             | BFF puro. Delegate para `order` via GraphQL-over-HTTP (`graphql-request`). Sem lógica de domínio nem acesso direto a BD/RabbitMQ. |
+| `order`       | 4002  | `public`      | Write-model canônico. Cria o pedido, persiste e emite `order.created`. |
+| `payment`     | 4003  | `payment`     | Consome `order.created`, aprova pagamento e emite `payment.approved` / `payment.failed`. |
+| `inventory`   | 4004  | `inventory`   | Consome `order.created`, reserva itens e emite `inventory.reserved` / `inventory.failed`. |
+
+## Fluxo atual
+
+```
+webclient
+  → api-gateway (GraphQL)
+      → order (createOrder)                 [TX: Order + OrderDomainEvent + MessageOutbox]
+          → OutboxWorker → RabbitMQ topic "tap-eda.events"
+              ├── [order.created] → payment.order.created     → ApprovePaymentHandler     → payment.approved
+              └── [order.created] → inventory.order.created   → ReserveInventoryHandler   → inventory.reserved
+```
+
+Toda publicação no broker passa pelo **Transactional Outbox** (`MessageOutbox`),
+nunca direto do handler. Toda mutação de estado do agregado é persistida **na
+mesma transação** que o append no event store e o enqueue no outbox.
+
+## Transporte / contratos
+
+- **Exchange**: topic `tap-eda.events` (durable). Arquivo: `infrastructure/rabbitmq/rabbitmq.service.ts`.
+- **Routing keys** = `eventType` do envelope, declaradas em `src/domain/events/routing-keys.ts` de cada serviço.
+- **Envelope canônico** (`src/application/@shared/domain-event.envelope.ts`):
+  ```ts
+  type DomainEventEnvelope<T> = {
+    eventId: string;
+    eventType: string;          // ex.: 'order.created'
+    eventVersion: number;       // começa em 1; incrementa em breaking changes
+    occurredAt: string;         // ISO
+    producer: string;           // 'order-service' | 'payment-service' | 'inventory-service'
+    correlationId: string;      // propagado ponta-a-ponta por todo o fluxo
+    causationId?: string;       // eventId que causou este (vem do consumer)
+    payload: T;
+    metadata?: Record<string, unknown>;
+  };
+  ```
+- **Consumer fino** valida com `parseDomainEventEnvelope` e descarta envelope inválido.
+
+## Garantias
+
+- **At-least-once**: o `OutboxWorkerService` re-publica se o update do `MessageOutbox` falhar após o send ao broker. **Consumidores devem deduplicar por `eventId`** (ainda não implementado — TODO).
+- **Ordering**: não garantida entre routing keys diferentes. Garantida por agregado apenas dentro da transação de `append(aggregateId, aggregateVersion)`.
+- **Isolation**: cada serviço tem seu próprio schema Postgres (`?schema=...` no `DATABASE_URL`) e seu próprio Prisma client em `generated/prisma/`.
+
+## Onde estão as coisas (padrão idêntico nos 3 serviços)
+
+```
+src/
+  application/
+    @shared/domain-event.{envelope,publisher}.ts   ← publisher transacional + helpers envelope
+    <context>/commands/<verb>-<context>.handler.ts ← @Transactional CQRS handler
+    <consumed-context>/<event>.consumer.ts         ← consumer fino (parse → commandBus)
+  domain/
+    @shared/{aggregate-root,cents,entity,id,value-object,to-json}.ts
+    events/{domain-event,domain-event.store,routing-keys,<name>.event,<name>.payload}.ts
+    model/<aggregate>.aggregate.ts + .enum.ts
+    outbox/outbox.ts                               ← port
+    repositories/<agg>.repository.ts               ← port
+  infrastructure/
+    events/prisma-domain-event.store.ts            ← append + nextVersion
+    outbox/{outbox.module,outbox-worker.service,prisma-outbox}.ts
+    repositories/<agg>-prisma.repository.ts + <agg>.mapper.ts
+    rabbitmq/{rabbitmq.module,rabbitmq.service}.ts
+    entrypoint/{entrypoint.module,event-timeline.resolver}.ts
+    prisma/{prisma.module,prisma.service}.ts
+    infrastructure.module.ts
+```
+
+Para adicionar/alterar eventos, siga as convenções em `events-conventions.mdc`.

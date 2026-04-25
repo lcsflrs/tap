@@ -1,0 +1,35 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type EventLogEntry {
+  causationId: String
+  correlationId: String!
+  eventId: String!
+  eventType: String!
+  eventVersion: Int!
+
+  """Metadata serializada em JSON"""
+  metadataJson: String
+  occurredAt: DateTime!
+  orderId: String
+
+  """Payload do evento serializado em JSON"""
+  payloadJson: String!
+  producer: String!
+}
+
+type Query {
+  """
+  Lista eventos do fluxo em ordem cronológica a partir do outbox (correlationId)
+  """
+  eventTimeline(correlationId: String!): [EventLogEntry!]!
+
+  """Health check"""
+  health: String!
+}

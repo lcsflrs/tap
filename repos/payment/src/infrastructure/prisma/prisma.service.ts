@@ -13,9 +13,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         'DATABASE_URL is missing or invalid. Ensure .env is loaded (e.g. import "dotenv/config" in main.ts).',
       );
     }
-    const adapter = new PrismaPg({
-      connectionString,
-    });
+    const schema = new URL(connectionString).searchParams.get('schema') ?? 'public';
+    const adapter = new PrismaPg({ connectionString }, { schema });
     this.client = new PrismaClient({ adapter });
   }
 

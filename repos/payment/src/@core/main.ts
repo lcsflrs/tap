@@ -1,5 +1,5 @@
-import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import 'dotenv/config';
 import { AppModule } from './app.module';
 
 function isLocalDevOrigin(origin: string): boolean {
@@ -22,8 +22,12 @@ async function bootstrap() {
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'apollo-require-preflight'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'apollo-require-preflight',
+    ],
   });
-  await app.listen(4001);
+  await app.listen(Number(process.env.PORT ?? 4003));
 }
 bootstrap();

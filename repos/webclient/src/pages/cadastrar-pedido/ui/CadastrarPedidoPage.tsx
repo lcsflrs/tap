@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { toast } from "sonner";
 import type { CreatedOrderDto, OrderFormPayload, OrderItemForm } from "@/entities/order/model/types";
 import {
   buildRandomOrderPayload,
@@ -6,6 +7,12 @@ import {
   useCreateOrder,
 } from "@/features/order/create-order";
 import "../cadastrar-pedido.css";
+
+const RANDOM_ORDER_MAX = 500;
+
+type CreateOrderOnceResult =
+  | { ok: true; order: CreatedOrderDto }
+  | { ok: false; message: string };
 
 interface OrderItemDraft {
   productId: string;
@@ -57,6 +64,8 @@ export function CadastrarPedidoPage() {
   const [createdOrder, setCreatedOrder] = useState<CreatedOrderDto | null>(
     null,
   );
+  const [randomOrderCount, setRandomOrderCount] = useState("1");
+  const [randomSubmitting, setRandomSubmitting] = useState(false);
 
   const totalInCents = items.reduce(
     (sum, item) => sum + item.productPriceInCents * item.quantity,
@@ -95,25 +104,40 @@ export function CadastrarPedidoPage() {
     setItems((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function commitOrder(payload: OrderFormPayload) {
-    setSubmitError(null);
+  async function createOrderOnce(
+    payload: OrderFormPayload,
+  ): Promise<CreateOrderOnceResult> {
     const input = mapOrderFormToCreateInput(payload);
     try {
       const result = await createOrder({ variables: { input } });
       if (result.error) {
-        setSubmitError(result.error.message);
-        return;
+        return { ok: false, message: result.error.message };
       }
       const order = result.data?.createOrder;
       if (order) {
-        setCreatedOrder(order);
-        setSubmitted(true);
+        return { ok: true, order };
       }
+      return { ok: false, message: "Resposta sem pedido." };
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : "Não foi possível cadastrar o pedido.",
-      );
+      return {
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Não foi possível cadastrar o pedido.",
+      };
     }
+  }
+
+  async function commitOrder(payload: OrderFormPayload) {
+    setSubmitError(null);
+    const outcome = await createOrderOnce(payload);
+    if (!outcome.ok) {
+      setSubmitError(outcome.message);
+      return;
+    }
+    setCreatedOrder(outcome.order);
+    setSubmitted(true);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -143,7 +167,30 @@ export function CadastrarPedidoPage() {
   }
 
   async function handleRandomOrder() {
-    await commitOrder(buildRandomOrderPayload());
+    const parsed = parseInt(randomOrderCount, 10);
+    const count = Number.isFinite(parsed) ? Math.max(1, parsed) : 1;
+    if (count > RANDOM_ORDER_MAX) {
+      toast.error(`No máximo ${RANDOM_ORDER_MAX} pedidos por vez.`);
+      return;
+    }
+
+    setRandomSubmitting(true);
+    try {
+      for (let i = 0; i < count; i++) {
+        const outcome = await createOrderOnce(buildRandomOrderPayload());
+        if (!outcome.ok) {
+          toast.error(outcome.message);
+          return;
+        }
+      }
+      toast.success(
+        count === 1
+          ? "Pedido aleatório cadastrado."
+          : `${count} pedidos aleatórios cadastrados.`,
+      );
+    } finally {
+      setRandomSubmitting(false);
+    }
   }
 
   function resetForm() {
@@ -185,14 +232,28 @@ export function CadastrarPedidoPage() {
     <div className="cp-page">
       <header className="cp-page-header">
         <h1 className="cp-title">Cadastrar Pedido</h1>
-        <button
-          type="button"
-          className="cp-btn cp-btn--secondary"
-          disabled={submitting}
-          onClick={() => void handleRandomOrder()}
-        >
-          {submitting ? "Enviando…" : "Inserir pedido aleatório"}
-        </button>
+        <div className="cp-header-actions">
+          <div className="cp-field cp-field--compact">
+            <label htmlFor={`${formId}-random-qty`}>Qtd.</label>
+            <input
+              id={`${formId}-random-qty`}
+              type="number"
+              min={1}
+              max={RANDOM_ORDER_MAX}
+              value={randomOrderCount}
+              disabled={submitting || randomSubmitting}
+              onChange={(e) => setRandomOrderCount(e.target.value)}
+            />
+          </div>
+          <button
+            type="button"
+            className="cp-btn cp-btn--secondary"
+            disabled={submitting || randomSubmitting}
+            onClick={() => void handleRandomOrder()}
+          >
+            {randomSubmitting ? "Enviando…" : "Inserir pedido aleatório"}
+          </button>
+        </div>
       </header>
 
       <form
@@ -386,7 +447,7 @@ export function CadastrarPedidoPage() {
           <button
             type="submit"
             className="cp-btn cp-btn--primary"
-            disabled={submitting}
+            disabled={submitting || randomSubmitting}
           >
             {submitting ? "Enviando…" : "Cadastrar pedido"}
           </button>

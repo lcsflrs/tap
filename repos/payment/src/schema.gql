@@ -2,49 +2,34 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
-input CreateOrderInput {
-  customerId: Int!
-  installments: Int!
-  items: [OrderItemInput!]!
-  shopId: Int!
-}
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
 
-type CreatedOrder {
-  id: String!
-  status: OrderStatus!
-  totalInCents: Int!
-}
+type EventLogEntry {
+  causationId: String
+  correlationId: String!
+  eventId: String!
+  eventType: String!
+  eventVersion: Int!
 
-type Mutation {
-  """Cadastra um pedido e publica order.created"""
-  createOrder(input: CreateOrderInput!): CreatedOrder!
-}
+  """Metadata serializada em JSON"""
+  metadataJson: String
+  occurredAt: DateTime!
+  orderId: String
 
-input OrderItemInput {
-  productPriceInCents: Int!
-  quantity: Int!
-  shopProduct: ShopProductInput!
-}
-
-enum OrderStatus {
-  CANCELLED
-  INVENTORY_FAILED
-  INVENTORY_RESERVED
-  PAYMENT_APPROVED
-  PAYMENT_FAILED
-  PENDING
-  SHIPMENT_FAILED
-  SHIPPED
+  """Payload do evento serializado em JSON"""
+  payloadJson: String!
+  producer: String!
 }
 
 type Query {
+  """
+  Lista eventos do fluxo em ordem cronológica a partir do outbox (correlationId)
+  """
+  eventTimeline(correlationId: String!): [EventLogEntry!]!
+
   """Health check"""
   health: String!
-}
-
-input ShopProductInput {
-  id: String!
-  name: String!
-  priceInCents: Int!
-  shopId: Int!
 }

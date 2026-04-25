@@ -1,0 +1,79 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+input CreateOrderInput {
+  customerId: Int!
+  installments: Int!
+  items: [OrderItemInput!]!
+  shopId: Int!
+}
+
+type CreatedOrder {
+  """Identificador do fluxo para rastrear eventos relacionados"""
+  correlationId: String!
+  id: String!
+  status: OrderStatus!
+  totalInCents: Int!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type EventLogEntry {
+  causationId: String
+  correlationId: String!
+  eventId: String!
+  eventType: String!
+  eventVersion: Int!
+
+  """Metadata serializada em JSON"""
+  metadataJson: String
+  occurredAt: DateTime!
+  orderId: String
+
+  """Payload do evento serializado em JSON"""
+  payloadJson: String!
+  producer: String!
+}
+
+type Mutation {
+  """Delega a criação do pedido ao serviço order, que publica order.created"""
+  createOrder(input: CreateOrderInput!): CreatedOrder!
+}
+
+input OrderItemInput {
+  productPriceInCents: Int!
+  quantity: Int!
+  shopProduct: ShopProductInput!
+}
+
+enum OrderStatus {
+  CANCELLED
+  INVENTORY_FAILED
+  INVENTORY_RESERVED
+  PAYMENT_APPROVED
+  PAYMENT_FAILED
+  PENDING
+  SHIPMENT_FAILED
+  SHIPPED
+}
+
+type Query {
+  """
+  Lista eventos do fluxo em ordem cronológica, delegando ao serviço order
+  """
+  eventTimeline(correlationId: String!): [EventLogEntry!]!
+
+  """Health check"""
+  health: String!
+}
+
+input ShopProductInput {
+  id: String!
+  name: String!
+  priceInCents: Int!
+  shopId: Int!
+}
