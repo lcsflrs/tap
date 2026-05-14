@@ -2,11 +2,13 @@
   "name": "tap-eda",
   "private": true,
   "scripts": {
-    "dev:order": "bun run --cwd repos/order start:dev",
-    "dev:payment": "bun run --cwd repos/payment start:dev",
-    "dev:inventory": "bun run --cwd repos/inventory start:dev",
     "dev:api-gateway": "bun run --cwd repos/api-gateway start:dev",
+    "dev:order": "bun run --cwd repos/order start:dev",
+    "dev:inventory": "bun run --cwd repos/inventory start:dev",
+    "dev:payment": "bun run --cwd repos/payment start:dev",
+    "dev:realtime": "bun run --cwd repos/realtime start:dev",
     "dev:webclient": "bun run --cwd repos/webclient dev",
-    "dev": "bun run --cwd repos/order start:dev && bun run --cwd repos/payment start:dev && bun run --cwd repos/inventory start:dev && bun run --cwd repos/api-gateway start:dev && bun run --cwd repos/webclient dev"
+    "dev": "mprocs",
+    "dev:debug": "mprocs --config mprocs.debug.yaml"
   }
 }

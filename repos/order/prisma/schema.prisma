@@ -6,8 +6,10 @@ generator client {
   output   = "../generated/prisma"
 }
 
+// Tabelas no schema Postgres `orders` (SQL qualificado no client).
 datasource db {
   provider = "postgresql"
+  schemas  = ["orders"]
 }
 
 // -----------------------------------------------
@@ -25,6 +27,8 @@ model Order {
 
   items         OrderItem[]
   domainEvents  OrderDomainEvent[]
+
+  @@schema("orders")
 }
 
 model OrderItem {
@@ -36,6 +40,8 @@ model OrderItem {
   unitPriceInCents Int
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@schema("orders")
 }
 
 enum OrderStatus {
@@ -47,6 +53,8 @@ enum OrderStatus {
   SHIPPED
   SHIPMENT_FAILED
   CANCELLED
+
+  @@schema("orders")
 }
 
 // -----------------------------------------------
@@ -69,6 +77,7 @@ model OrderDomainEvent {
   @@unique([aggregateId, aggregateVersion])
   @@index([aggregateId, occurredAt])
   @@index([eventType])
+  @@schema("orders")
 }
 
 // -----------------------------------------------
@@ -93,10 +102,13 @@ model MessageOutbox {
   @@index([status, createdAt])
   @@index([correlationId])
   @@index([routingKey])
+  @@schema("orders")
 }
 
 enum OutboxStatus {
   PENDING
   PUBLISHED
   FAILED
+
+  @@schema("orders")
 }

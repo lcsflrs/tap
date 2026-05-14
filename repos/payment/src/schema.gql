@@ -24,12 +24,37 @@ type EventLogEntry {
   producer: String!
 }
 
+type Health {
+  checkedAt: DateTime!
+  dependencies: [HealthDependency!]!
+
+  """Nome canônico do serviço (ex.: 'order')"""
+  service: String!
+
+  """'ok' se todas as dependências estão up, 'degraded' caso contrário"""
+  status: String!
+
+  """Uptime do processo em segundos"""
+  uptimeSeconds: Int!
+}
+
+type HealthDependency {
+  """Mensagem de erro quando down"""
+  details: String
+
+  """ex.: 'rabbitmq', 'postgres'"""
+  name: String!
+
+  """'up' | 'down'"""
+  status: String!
+}
+
 type Query {
   """
   Lista eventos do fluxo em ordem cronológica a partir do outbox (correlationId)
   """
   eventTimeline(correlationId: String!): [EventLogEntry!]!
 
-  """Health check"""
-  health: String!
+  """Health check do serviço"""
+  health: Health!
 }

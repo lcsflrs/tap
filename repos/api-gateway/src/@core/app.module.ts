@@ -1,7 +1,9 @@
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { APP_FILTER } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import { join } from 'path';
+import { AllExceptionsFilter } from '../infrastructure/filters/all-exceptions.filter';
 import { EntrypointModule } from '../infrastructure/entrypoint/entrypoint.module';
 import { HealthResolver } from './health.resolver';
 
@@ -14,6 +16,9 @@ import { HealthResolver } from './health.resolver';
     }),
     EntrypointModule,
   ],
-  providers: [HealthResolver],
+  providers: [
+    HealthResolver,
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
 })
 export class AppModule {}

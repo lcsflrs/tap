@@ -1,8 +1,10 @@
 import {
   BadGatewayException,
+  GatewayTimeoutException,
   Injectable,
   InternalServerErrorException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ClientError, GraphQLClient, gql } from 'graphql-request';
 import { EventLogEntry } from '../../application/event-log/dto/event-log-entry.model';
@@ -103,13 +105,56 @@ export class OrderClient {
     if (err instanceof ClientError) {
       const upstream = err.response?.errors?.[0];
       const message = upstream?.message ?? err.message;
-      this.logger.warn(`order.${op} falhou: ${message}`);
+      this.logger.warn(`order.${op} → upstream GraphQL error: ${message}`);
       return new BadGatewayException(message);
     }
-    const message = err instanceof Error ? err.message : String(err);
-    this.logger.error(`order.${op} erro inesperado: ${message}`);
-    return new InternalServerErrorException(
-      `Falha ao chamar serviço order (${op})`,
-    );
+
+    if (err instanceof Error) {
+      const cause = (err as Error & { cause?: unknown }).cause;
+      const causeCode = this.extractErrorCode(cause);
+
+      if (causeCode === 'ECONNREFUSED') {
+        this.logger.error(
+          `order.${op} → order service unreachable (ECONNREFUSED). Is it running?`,
+          err.stack,
+        );
+        return new ServiceUnavailableException('order service unavailable');
+      }
+
+      if (
+        causeCode === 'ETIMEDOUT' ||
+        causeCode === 'UND_ERR_CONNECT_TIMEOUT'
+      ) {
+        this.logger.error(
+          `order.${op} → order service timed out (${causeCode})`,
+          err.stack,
+        );
+        return new GatewayTimeoutException('order service timed out');
+      }
+
+      const causeMsg =
+        cause instanceof Error
+          ? cause.message
+          : cause != null
+            ? String(cause)
+            : undefined;
+      this.logger.error(
+        `order.${op} → unexpected error: ${err.message}${causeMsg ? ` | cause: ${causeMsg}` : ''}`,
+        err.stack,
+      );
+      return new InternalServerErrorException(
+        `order.${op} failed unexpectedly`,
+      );
+    }
+
+    this.logger.error(`order.${op} → unknown throwable: ${String(err)}`);
+    return new InternalServerErrorException(`order.${op} failed unexpectedly`);
+  }
+
+  private extractErrorCode(cause: unknown): string | undefined {
+    if (cause instanceof Error) {
+      return (cause as NodeJS.ErrnoException).code;
+    }
+    return undefined;
   }
 }

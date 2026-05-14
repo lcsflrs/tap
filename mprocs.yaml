@@ -1,0 +1,18 @@
+procs:
+  order:
+    cmd: ["bun", "run", "--cwd", "repos/order", "start:dev"]
+
+  payment:
+    cmd: ["bun", "run", "--cwd", "repos/payment", "start:dev"]
+
+  inventory:
+    cmd: ["bun", "run", "--cwd", "repos/inventory", "start:dev"]
+
+  api-gateway:
+    cmd: ["bun", "run", "--cwd", "repos/api-gateway", "start:dev"]
+
+  realtime:
+    cmd: ["bun", "run", "--cwd", "repos/realtime", "start:dev"]
+
+  webclient:
+    cmd: ["bun", "run", "--cwd", "repos/webclient", "dev"]

@@ -19,17 +19,20 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   private connection!: AmqpConnectionManager;
   private channel!: ChannelWrapper;
   private readonly subscriptionChannels: ChannelWrapper[] = [];
+  private connected = false;
 
   async onModuleInit() {
     const url = process.env.RABBITMQ_URL || 'amqp://guest:guest@localhost:5672';
 
     this.connection = connect([url]);
-    this.connection.on('connect', () =>
-      this.logger.log('Connected to RabbitMQ'),
-    );
-    this.connection.on('disconnect', (err) =>
-      this.logger.warn('Disconnected from RabbitMQ', err?.err?.message),
-    );
+    this.connection.on('connect', () => {
+      this.connected = true;
+      this.logger.log('Connected to RabbitMQ');
+    });
+    this.connection.on('disconnect', (err) => {
+      this.connected = false;
+      this.logger.warn('Disconnected from RabbitMQ', err?.err?.message);
+    });
 
     this.channel = this.connection.createChannel({
       setup: async (ch: ConfirmChannel) => {
@@ -39,6 +42,10 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
 
     await this.channel.waitForConnect();
     this.logger.log(`Exchange "${EXCHANGE_NAME}" ready`);
+  }
+
+  isConnected(): boolean {
+    return this.connected;
   }
 
   async publish(

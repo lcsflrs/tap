@@ -13,7 +13,7 @@ são os serviços de domínio e seguem **o mesmo padrão canônico** de eventos.
 | Serviço       | Porta | Schema PG     | Papel |
 |---------------|-------|---------------|-------|
 | `api-gateway` | 4001  | —             | BFF puro. Delegate para `order` via GraphQL-over-HTTP (`graphql-request`). Sem lógica de domínio nem acesso direto a BD/RabbitMQ. |
-| `order`       | 4002  | `public`      | Write-model canônico. Cria o pedido, persiste e emite `order.created`. |
+| `order`       | 4002  | `orders`      | Write-model canônico. Cria o pedido, persiste e emite `order.created`. |
 | `payment`     | 4003  | `payment`     | Consome `order.created`, aprova pagamento e emite `payment.approved` / `payment.failed`. |
 | `inventory`   | 4004  | `inventory`   | Consome `order.created`, reserva itens e emite `inventory.reserved` / `inventory.failed`. |
 

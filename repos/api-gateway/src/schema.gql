@@ -39,6 +39,31 @@ type EventLogEntry {
   producer: String!
 }
 
+type Health {
+  checkedAt: DateTime!
+  dependencies: [HealthDependency!]!
+
+  """Nome canônico do serviço (ex.: 'api-gateway')"""
+  service: String!
+
+  """'ok' se todas as dependências estão up, 'degraded' caso contrário"""
+  status: String!
+
+  """Uptime do processo em segundos"""
+  uptimeSeconds: Int!
+}
+
+type HealthDependency {
+  """Mensagem de erro quando down"""
+  details: String
+
+  """ex.: 'rabbitmq', 'postgres'"""
+  name: String!
+
+  """'up' | 'down'"""
+  status: String!
+}
+
 type Mutation {
   """Delega a criação do pedido ao serviço order, que publica order.created"""
   createOrder(input: CreateOrderInput!): CreatedOrder!
@@ -67,8 +92,8 @@ type Query {
   """
   eventTimeline(correlationId: String!): [EventLogEntry!]!
 
-  """Health check"""
-  health: String!
+  """Health check do serviço"""
+  health: Health!
 }
 
 input ShopProductInput {

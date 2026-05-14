@@ -4,11 +4,13 @@ import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { GraphQLModule } from '@nestjs/graphql';
+import { APP_FILTER } from '@nestjs/core';
 import { ClsModule } from 'nestjs-cls';
 import { join } from 'path';
 import { PrismaModule } from 'src/infrastructure/prisma/prisma.module';
 import { PrismaClient } from '../../generated/prisma/client';
 import { ApplicationModule } from '../application/application.module';
+import { AllExceptionsFilter } from '../infrastructure/filters/all-exceptions.filter';
 import { EntrypointModule } from '../infrastructure/entrypoint/entrypoint.module';
 import { InfrastructureModule } from '../infrastructure/infrastructure.module';
 import { HealthResolver } from './health.resolver';
@@ -36,6 +38,9 @@ import { HealthResolver } from './health.resolver';
     ApplicationModule,
     EntrypointModule,
   ],
-  providers: [HealthResolver],
+  providers: [
+    HealthResolver,
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
 })
 export class AppModule {}
