@@ -2,7 +2,9 @@ import { AggregateRoot } from '../@shared/aggregate-root';
 import { Id } from '../@shared/id';
 import { ToJSON } from '../@shared/to-json';
 import { DomainEvent } from '../events/domain-event';
+import { InventoryConfirmedEvent } from '../events/inventory-confirmed.event';
 import { InventoryFailedEvent } from '../events/inventory-failed.event';
+import { InventoryReleasedEvent } from '../events/inventory-released.event';
 import { InventoryReservedEvent } from '../events/inventory-reserved.event';
 import { InventoryReservationItem } from './inventory-reservation-item.entity';
 import { InventoryReservationStatus } from './inventory-reservation-status.enum';
@@ -64,6 +66,24 @@ export class InventoryReservation extends AggregateRoot {
       ],
       json.failureReason,
     );
+  }
+
+  confirm(): void {
+    if (this._status === InventoryReservationStatus.CONFIRMED) return;
+    if (this._status !== InventoryReservationStatus.RESERVED) {
+      throw new Error(`Cannot confirm reservation with status ${this._status}`);
+    }
+    this._status = InventoryReservationStatus.CONFIRMED;
+    this.apply(new InventoryConfirmedEvent(this.id, this._orderId));
+  }
+
+  release(reason?: string): void {
+    if (this._status === InventoryReservationStatus.RELEASED) return;
+    if (this._status !== InventoryReservationStatus.RESERVED) {
+      throw new Error(`Cannot release reservation with status ${this._status}`);
+    }
+    this._status = InventoryReservationStatus.RELEASED;
+    this.apply(new InventoryReleasedEvent(this.id, this._orderId, reason));
   }
 
   pullDomainEvents(): DomainEvent[] {

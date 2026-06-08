@@ -59,7 +59,9 @@ export class DomainEventConsumer implements OnModuleInit {
 
         this.stream.publish(event);
       },
-      { exclusive: false, autoDelete: true, durable: false },
+      // RabbitMQ 4+ não permite filas transient + non-exclusive; exclusive
+      // garante auto-remoção ao desconectar (live fan-out por instância).
+      { exclusive: true, autoDelete: true, durable: false },
     );
     this.logger.log(`Listening to "#" on queue "${this.queueName}"`);
   }

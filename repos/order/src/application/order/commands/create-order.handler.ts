@@ -1,12 +1,12 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { CommandHandler, ICommand, ICommandHandler } from '@nestjs/cqrs';
 import { OrderRepository } from 'src/domain/repositories/order.repository';
-import type { OrderStatus } from '../../../../generated/prisma/enums';
+import { OrderStatus } from 'src/domain/model/order-status.enum';
 import { DomainEventPublisher } from '../../@shared/domain-event.publisher';
 import { CreateOrderInput } from '../dto/create-order.input';
 import { buildOrderFromCreateInput } from '../factories/create-order.factory';
 
-const PRODUCER = 'api-gateway';
+const PRODUCER = 'order-service';
 
 export interface CreatedOrderResult {
   id: string;

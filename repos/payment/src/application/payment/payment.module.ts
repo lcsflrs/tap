@@ -1,12 +1,10 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
+import { ProcessedInboundEventRepository } from 'src/domain/processed-inbound/processed-inbound-event.repository';
 import { InfrastructureModule } from 'src/infrastructure/infrastructure.module';
+import { PrismaProcessedInboundEventRepository } from 'src/infrastructure/processed-inbound/prisma-processed-inbound-event.repository';
 import { DomainEventPublisher } from '../@shared/domain-event.publisher';
-import { ConfirmPaymentHandler } from '../inventory/commands/confirm-payment.handler';
-import { RefundPaymentHandler } from '../inventory/commands/refund-payment.handler';
-import { InventoryFailedConsumer } from '../inventory/inventory-failed.consumer';
-import { InventoryReservedConsumer } from '../inventory/inventory-reserved.consumer';
-import { OrderCreatedConsumer } from '../order/order-created.consumer';
+import { OrderPaymentRequestedConsumer } from '../order/order-payment-requested.consumer';
 import { ApprovePaymentHandler } from './commands/approve-payment.handler';
 
 @Module({
@@ -14,11 +12,12 @@ import { ApprovePaymentHandler } from './commands/approve-payment.handler';
   providers: [
     DomainEventPublisher,
     ApprovePaymentHandler,
-    ConfirmPaymentHandler,
-    RefundPaymentHandler,
-    OrderCreatedConsumer,
-    InventoryReservedConsumer,
-    InventoryFailedConsumer,
+    PrismaProcessedInboundEventRepository,
+    {
+      provide: ProcessedInboundEventRepository,
+      useExisting: PrismaProcessedInboundEventRepository,
+    },
+    OrderPaymentRequestedConsumer,
   ],
   exports: [ApprovePaymentHandler],
 })

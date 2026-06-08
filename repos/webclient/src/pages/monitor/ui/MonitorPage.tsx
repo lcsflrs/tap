@@ -14,6 +14,7 @@ import type {
   HealthDependencyDto,
   ServiceHealthDto,
 } from "@/entities/service-health/model/types";
+import { orderStatusLabel, eventColorClass, eventLabel } from "@/features/monitor/lib/event-labels";
 import { useNow } from "@/shared/lib/use-now";
 import "./monitor.css";
 
@@ -131,7 +132,12 @@ function EventRow({ evt, now }: EventRowProps) {
         {formatRelativeTime(evt.occurredAt, now)}
       </span>
       <span className="monitor-event-producer">{evt.producer}</span>
-      <span className="monitor-event-type">{evt.eventType}</span>
+      <span
+        className={`monitor-event-type ${eventColorClass(evt.eventType)}`.trim()}
+        title={evt.eventType}
+      >
+        {eventLabel(evt.eventType)}
+      </span>
       <span className="monitor-event-corr" title={evt.correlationId}>
         corr={evt.correlationId.slice(0, 8)}
       </span>
@@ -166,7 +172,9 @@ export function MonitorPage() {
         toast.error("Resposta sem pedido.");
         return;
       }
-      toast.success(`Pedido aleatório #${order.id} cadastrado.`);
+      toast.success(
+        `Pedido #${order.id.slice(0, 8)} — ${orderStatusLabel(order.status)} (corr ${order.correlationId.slice(0, 8)})`,
+      );
     } catch (err) {
       toast.error(
         err instanceof Error

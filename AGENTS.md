@@ -9,9 +9,9 @@ Monorepo de um sistema event-driven de e-commerce. Cada pasta em `repos/` é um 
 ```
 repos/
 ├── api-gateway/      # BFF GraphQL (porta 4001). Sem DB, sem broker: delega tudo via graphql-request ao order.
-├── order/            # Write-model (porta 4002). GraphQL + CQRS + Outbox + Prisma. Emite order.created.
-├── payment/          # Consome order.created, emite payment.approved / payment.failed.
-├── inventory/        # Consome payment.approved, emite inventory.reserved / inventory.failed.
+├── order/            # Orquestrador da saga (porta 4002). GraphQL + CQRS + Outbox + Prisma. Emite comandos order.* e reage a fatos.
+├── payment/          # Consome order.payment-requested, emite payment.approved / payment.failed.
+├── inventory/        # Consome order.inventory-*-requested, emite inventory.reserved / confirmed / released / failed.
 ├── notification/     # Consome eventos de negócio e envia notificações.
 ├── realtime/         # Fan-out de eventos para o webclient (WebSocket/SSE).
 └── webclient/        # Frontend (React + Vite).

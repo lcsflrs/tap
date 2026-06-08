@@ -69,21 +69,30 @@ type Mutation {
   createOrder(input: CreateOrderInput!): CreatedOrder!
 }
 
+enum OrderFailurePhase {
+  INVENTORY
+  PAYMENT
+}
+
 input OrderItemInput {
   productPriceInCents: Int!
   quantity: Int!
   shopProduct: ShopProductInput!
 }
 
+type OrderModel {
+  failurePhase: OrderFailurePhase
+  failureReason: String
+  id: String!
+  installments: Int!
+  status: OrderStatus!
+  totalInCents: Int!
+}
+
 enum OrderStatus {
-  CANCELLED
-  INVENTORY_FAILED
-  INVENTORY_RESERVED
-  PAYMENT_APPROVED
-  PAYMENT_FAILED
-  PENDING
-  SHIPMENT_FAILED
-  SHIPPED
+  COMPLETED
+  FAILED
+  PROCESSING
 }
 
 type Query {
@@ -94,6 +103,9 @@ type Query {
 
   """Health check do serviço"""
   health: Health!
+
+  """Delega busca de pedido ao order"""
+  orderById(id: String!): OrderModel!
 }
 
 input ShopProductInput {

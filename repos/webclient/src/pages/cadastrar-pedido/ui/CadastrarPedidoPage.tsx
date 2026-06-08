@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import type { CreatedOrderDto, OrderFormPayload, OrderItemForm } from "@/entities/order/model/types";
+import { orderStatusLabel } from "@/features/monitor/lib/event-labels";
 import {
   buildRandomOrderPayload,
   mapOrderFormToCreateInput,
@@ -219,7 +220,11 @@ export function CadastrarPedidoPage() {
           </svg>
           <h2>Pedido cadastrado!</h2>
           <p className="cp-product-id">Pedido #{createdOrder.id}</p>
+          <p>Status: {orderStatusLabel(createdOrder.status)}</p>
           <p>Total: {formatBRL(createdOrder.totalInCents)}</p>
+          <p className="cp-product-id" title={createdOrder.correlationId}>
+            correlationId: {createdOrder.correlationId.slice(0, 12)}…
+          </p>
           <button type="button" className="cp-btn cp-btn--primary" onClick={resetForm}>
             Novo pedido
           </button>

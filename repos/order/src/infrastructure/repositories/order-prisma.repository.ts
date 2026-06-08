@@ -21,6 +21,13 @@ export class OrderPrismaRepository extends OrderRepository {
     return { createdAt: created.createdAt };
   }
 
+  async update(order: Order): Promise<void> {
+    await this.txHost.tx.order.update({
+      where: { id: order.id.toJSON() },
+      data: OrderMapper.toUpdatePersistence(order),
+    });
+  }
+
   async findById(id: Id): Promise<Order | null> {
     const row = await this.txHost.tx.order.findUnique({
       where: { id: id.toJSON() },

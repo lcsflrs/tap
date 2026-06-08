@@ -307,6 +307,22 @@
   font-weight: 500;
 }
 
+.monitor-event-type--success {
+  color: #22c55e;
+}
+
+.monitor-event-type--error {
+  color: #ef4444;
+}
+
+.monitor-event-type--warn {
+  color: #f59e0b;
+}
+
+.monitor-event-type--order {
+  color: #60a5fa;
+}
+
 .monitor-event-corr {
   color: var(--text);
   font-size: 11px;

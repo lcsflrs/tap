@@ -6,6 +6,7 @@ export const CREATE_ORDER = gql`
       id
       status
       totalInCents
+      correlationId
     }
   }
 `;

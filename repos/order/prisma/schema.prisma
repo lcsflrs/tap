@@ -17,13 +17,16 @@ datasource db {
 // -----------------------------------------------
 
 model Order {
-  id           String      @id @default(uuid())
-  customerId   String
-  shopId       Int
-  installments Int         @default(1)
-  status       OrderStatus @default(PENDING)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id            String           @id @default(uuid())
+  customerId    String
+  shopId        Int
+  installments  Int              @default(1)
+  status        OrderStatus      @default(PROCESSING)
+  sagaStep      OrderSagaStep    @default(AWAITING_RESERVE)
+  failureReason String?
+  failurePhase  OrderFailurePhase?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   items         OrderItem[]
   domainEvents  OrderDomainEvent[]
@@ -45,14 +48,27 @@ model OrderItem {
 }
 
 enum OrderStatus {
-  PENDING
-  PAYMENT_APPROVED
-  PAYMENT_FAILED
-  INVENTORY_RESERVED
-  INVENTORY_FAILED
-  SHIPPED
-  SHIPMENT_FAILED
-  CANCELLED
+  PROCESSING
+  COMPLETED
+  FAILED
+
+  @@schema("orders")
+}
+
+enum OrderSagaStep {
+  AWAITING_RESERVE
+  AWAITING_INVENTORY_RESULT
+  AWAITING_PAYMENT
+  AWAITING_CONFIRM
+  AWAITING_RELEASE
+  DONE
+
+  @@schema("orders")
+}
+
+enum OrderFailurePhase {
+  INVENTORY
+  PAYMENT
 
   @@schema("orders")
 }
@@ -102,6 +118,15 @@ model MessageOutbox {
   @@index([status, createdAt])
   @@index([correlationId])
   @@index([routingKey])
+  @@schema("orders")
+}
+
+model ProcessedInboundEvent {
+  eventId     String   @id
+  eventType   String
+  processedAt DateTime @default(now())
+
+  @@index([processedAt])
   @@schema("orders")
 }
 

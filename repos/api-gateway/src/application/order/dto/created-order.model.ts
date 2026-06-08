@@ -1,17 +1,5 @@
-import { Field, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
-
-export enum OrderStatus {
-  PENDING = 'PENDING',
-  PAYMENT_APPROVED = 'PAYMENT_APPROVED',
-  PAYMENT_FAILED = 'PAYMENT_FAILED',
-  INVENTORY_RESERVED = 'INVENTORY_RESERVED',
-  INVENTORY_FAILED = 'INVENTORY_FAILED',
-  SHIPPED = 'SHIPPED',
-  SHIPMENT_FAILED = 'SHIPMENT_FAILED',
-  CANCELLED = 'CANCELLED',
-}
-
-registerEnumType(OrderStatus, { name: 'OrderStatus' });
+import { Field, Int, ObjectType } from '@nestjs/graphql';
+import { OrderStatus } from './order.model';
 
 @ObjectType()
 export class CreatedOrder {

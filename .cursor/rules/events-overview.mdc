@@ -13,20 +13,30 @@ são os serviços de domínio e seguem **o mesmo padrão canônico** de eventos.
 | Serviço       | Porta | Schema PG     | Papel |
 |---------------|-------|---------------|-------|
 | `api-gateway` | 4001  | —             | BFF puro. Delegate para `order` via GraphQL-over-HTTP (`graphql-request`). Sem lógica de domínio nem acesso direto a BD/RabbitMQ. |
-| `order`       | 4002  | `orders`      | Write-model canônico. Cria o pedido, persiste e emite `order.created`. |
-| `payment`     | 4003  | `payment`     | Consome `order.created`, aprova pagamento e emite `payment.approved` / `payment.failed`. |
-| `inventory`   | 4004  | `inventory`   | Consome `order.created`, reserva itens e emite `inventory.reserved` / `inventory.failed`. |
+| `order`       | 4002  | `orders`      | **Orquestrador da saga.** Cria o pedido, emite comandos de integração e reage aos fatos dos participantes. |
+| `payment`     | 4003  | `payment`     | Consome `order.payment-requested`, aprova pagamento e emite `payment.approved` / `payment.failed`. |
+| `inventory`   | 4004  | `inventory`   | Consome `order.inventory-*-requested`, reserva/confirma/libera estoque e emite fatos correspondentes. |
 
-## Fluxo atual
+## Fluxo orquestrado (SAGA)
 
 ```
 webclient
   → api-gateway (GraphQL)
-      → order (createOrder)                 [TX: Order + OrderDomainEvent + MessageOutbox]
+      → order (createOrder)  [TX: Order + OrderDomainEvent + MessageOutbox]
           → OutboxWorker → RabbitMQ topic "tap-eda.events"
-              ├── [order.created] → payment.order.created     → ApprovePaymentHandler     → payment.approved
-              └── [order.created] → inventory.order.created   → ReserveInventoryHandler   → inventory.reserved
+              order.created (interno) → StartOrderSaga
+              → order.inventory-reservation-requested → inventory → inventory.reserved | inventory.failed
+              → order.payment-requested → payment → payment.approved | payment.failed
+              → order.inventory-confirmation-requested → inventory → inventory.confirmed
+              → order.completed
+
+Compensação (pagamento falhou):
+  payment.failed → order.inventory-release-requested → inventory → inventory.released → order.failed
 ```
+
+**Happy path:** Reserve → Pay → Confirm → `COMPLETED`  
+**Falha inventory:** `inventory.failed` → `FAILED` (failurePhase=INVENTORY)  
+**Falha payment:** `payment.failed` → release → `inventory.released` → `FAILED` (failurePhase=PAYMENT)
 
 Toda publicação no broker passa pelo **Transactional Outbox** (`MessageOutbox`),
 nunca direto do handler. Toda mutação de estado do agregado é persistida **na
@@ -54,7 +64,7 @@ mesma transação** que o append no event store e o enqueue no outbox.
 
 ## Garantias
 
-- **At-least-once**: o `OutboxWorkerService` re-publica se o update do `MessageOutbox` falhar após o send ao broker. **Consumidores devem deduplicar por `eventId`** (ainda não implementado — TODO).
+- **At-least-once**: o `OutboxWorkerService` re-publica se o update do `MessageOutbox` falhar após o send ao broker. **Consumidores deduplicam por `eventId`** via tabela `ProcessedInboundEvent` na mesma transação do handler.
 - **Ordering**: não garantida entre routing keys diferentes. Garantida por agregado apenas dentro da transação de `append(aggregateId, aggregateVersion)`.
 - **Isolation**: cada serviço tem seu próprio schema Postgres (`?schema=...` no `DATABASE_URL`) e seu próprio Prisma client em `generated/prisma/`.
 
@@ -64,17 +74,20 @@ mesma transação** que o append no event store e o enqueue no outbox.
 src/
   application/
     @shared/domain-event.{envelope,publisher}.ts   ← publisher transacional + helpers envelope
+    saga/                                          ← order: orquestrador (handlers + consumers)
     <context>/commands/<verb>-<context>.handler.ts ← @Transactional CQRS handler
     <consumed-context>/<event>.consumer.ts         ← consumer fino (parse → commandBus)
   domain/
     @shared/{aggregate-root,cents,entity,id,value-object,to-json}.ts
     events/{domain-event,domain-event.store,routing-keys,<name>.event,<name>.payload}.ts
     model/<aggregate>.aggregate.ts + .enum.ts
+    processed-inbound/                             ← dedupe por eventId
     outbox/outbox.ts                               ← port
     repositories/<agg>.repository.ts               ← port
   infrastructure/
     events/prisma-domain-event.store.ts            ← append + nextVersion
     outbox/{outbox.module,outbox-worker.service,prisma-outbox}.ts
+    processed-inbound/prisma-processed-inbound-event.repository.ts
     repositories/<agg>-prisma.repository.ts + <agg>.mapper.ts
     rabbitmq/{rabbitmq.module,rabbitmq.service}.ts
     entrypoint/{entrypoint.module,event-timeline.resolver}.ts

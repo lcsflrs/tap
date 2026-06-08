@@ -4,9 +4,7 @@ import { Id } from '../@shared/id';
 import { ToJSON } from '../@shared/to-json';
 import { DomainEvent } from '../events/domain-event';
 import { PaymentApprovedEvent } from '../events/payment-approved.event';
-import { PaymentConfirmedEvent } from '../events/payment-confirmed.event';
 import { PaymentFailedEvent } from '../events/payment-failed.event';
-import { PaymentRefundedEvent } from '../events/payment-refunded.event';
 import { PaymentStatus } from './payment-status.enum';
 
 export class Payment extends AggregateRoot {
@@ -21,13 +19,6 @@ export class Payment extends AggregateRoot {
     super(id);
   }
 
-  /**
-   * Aprova um pagamento para um `Order` recém-criado.
-   *
-   * Regra de simulação: hoje todo pagamento é aprovado. Toda lógica futura de
-   * antifraude / gateway externo entra aqui (e poderá emitir
-   * `PaymentFailedEvent` em vez de `PaymentApprovedEvent`).
-   */
   static approveForOrder(
     id: Id,
     orderId: Id,
@@ -54,7 +45,6 @@ export class Payment extends AggregateRoot {
     return payment;
   }
 
-  /** Marca o pagamento como falho e emite `PaymentFailedEvent`. */
   static failForOrder(
     id: Id,
     orderId: Id,
@@ -87,39 +77,6 @@ export class Payment extends AggregateRoot {
     );
   }
 
-  /**
-   * Confirma o pagamento após reserva de estoque bem-sucedida.
-   * Idempotente: se já está CONFIRMED, não faz nada.
-   */
-  confirm(): void {
-    if (this._status === PaymentStatus.CONFIRMED) return;
-    if (this._status !== PaymentStatus.APPROVED) {
-      throw new Error(`Cannot confirm a payment with status ${this._status}`);
-    }
-    this._status = PaymentStatus.CONFIRMED;
-    this.apply(new PaymentConfirmedEvent(this.id, this._orderId));
-  }
-
-  /**
-   * Estorna o pagamento como compensação após falha de reserva de estoque.
-   * Idempotente: se já está REFUNDED, não faz nada.
-   */
-  refund(reason: string): void {
-    if (this._status === PaymentStatus.REFUNDED) return;
-    if (this._status !== PaymentStatus.APPROVED) {
-      throw new Error(`Cannot refund a payment with status ${this._status}`);
-    }
-    this._status = PaymentStatus.REFUNDED;
-    this._failureReason = reason;
-    this.apply(new PaymentRefundedEvent(this.id, this._orderId, reason));
-  }
-
-  /**
-   * Retorna e limpa os eventos não comitados (padrão Nest CQRS).
-   *
-   * Mesma observação do `Order`: `getUncommittedEvents()` devolve a referência
-   * ao array interno e `commit()` o esvazia, então copiamos antes.
-   */
   pullDomainEvents(): DomainEvent[] {
     const events = [...this.getUncommittedEvents()] as DomainEvent[];
     this.commit();

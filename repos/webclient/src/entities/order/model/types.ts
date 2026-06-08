@@ -27,8 +27,22 @@ export type CreateOrderInput = {
   installments: number;
 };
 
+export type OrderStatus = "PROCESSING" | "COMPLETED" | "FAILED";
+
+export type OrderFailurePhase = "INVENTORY" | "PAYMENT";
+
 export type CreatedOrderDto = {
   id: string;
-  status: string;
+  status: OrderStatus;
   totalInCents: number;
+  correlationId: string;
+};
+
+export type OrderDto = {
+  id: string;
+  status: OrderStatus;
+  totalInCents: number;
+  installments: number;
+  failureReason?: string | null;
+  failurePhase?: OrderFailurePhase | null;
 };

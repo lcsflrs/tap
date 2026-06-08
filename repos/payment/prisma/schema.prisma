@@ -26,9 +26,7 @@ model Payment {
 
 enum PaymentStatus {
   APPROVED
-  CONFIRMED
   FAILED
-  REFUNDED
 }
 
 // -----------------------------------------------
@@ -75,6 +73,14 @@ model MessageOutbox {
   @@index([status, createdAt])
   @@index([correlationId])
   @@index([routingKey])
+}
+
+model ProcessedInboundEvent {
+  eventId     String   @id
+  eventType   String
+  processedAt DateTime @default(now())
+
+  @@index([processedAt])
 }
 
 enum OutboxStatus {

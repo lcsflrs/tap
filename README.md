@@ -72,20 +72,16 @@ Para estudo, o domínio precisa ser simples, mas com fluxo suficiente para justi
 
 > **Opção recomendada:** sistema de processamento de pedidos
 
-### Fluxo
+### Fluxo (SAGA orquestrada pelo `order`)
 
 1. Usuário cria pedido no webclient
-2. API publica `order.created`
-3. Serviço de pagamento consome e publica:
-   - `payment.approved`
-   - ou `payment.failed`
-4. Serviço de estoque consome `payment.approved` e publica:
-   - `inventory.reserved`
-   - ou `inventory.failed`
-5. Serviço de entrega consome `inventory.reserved` e publica:
-   - `shipment.created`
-6. Serviço de notificações consome eventos diversos e registra/envia mensagens
-7. WebSocket atualiza a UI em tempo real com a linha do tempo do pedido
+2. `order` persiste o pedido (`PROCESSING`) e publica `order.created`
+3. Orquestrador emite `order.inventory-reservation-requested` → `inventory` reserva e publica `inventory.reserved` ou `inventory.failed`
+4. Em sucesso, orquestrador emite `order.payment-requested` → `payment` publica `payment.approved` ou `payment.failed`
+5. Em sucesso, orquestrador emite `order.inventory-confirmation-requested` → `inventory` confirma e publica `inventory.confirmed`
+6. Orquestrador marca pedido `COMPLETED` e publica `order.completed`
+7. **Compensação:** se pagamento falhar → `order.inventory-release-requested` → `inventory.released` → `order.failed`
+8. WebSocket atualiza a UI em tempo real com a linha do tempo por `correlationId`
 
 Esse fluxo é ótimo porque te ensina:
 
@@ -111,20 +107,20 @@ Responsável por:
 - expor endpoints de consulta
 - emitir eventos para WebSocket quando necessário
 
-#### 2. Order Service
+#### 2. Order Service (orquestrador)
 
 Responsável por:
 
-- persistir pedido
-- publicar `order.created`
-- manter estado básico do pedido
+- persistir pedido e conduzir a saga (Reserve → Pay → Confirm)
+- publicar comandos `order.*-requested` e fatos `order.completed` / `order.failed`
+- manter `OrderStatus` (`PROCESSING` → `COMPLETED` | `FAILED`)
 
 #### 3. Payment Service
 
 Responsável por:
 
-- consumir `order.created`
-- simular processamento de pagamento
+- consumir `order.payment-requested`
+- simular processamento de pagamento (~80% aprovação)
 - publicar `payment.approved` ou `payment.failed`
 
 #### 4. Inventory Service
@@ -135,13 +131,6 @@ Responsável por:
 - simular reserva de estoque
 - publicar `inventory.reserved` ou `inventory.failed`
 
-#### 5. Shipping Service
-
-Responsável por:
-
-- consumir `inventory.reserved`
-- simular criação de entrega
-- publicar `shipment.created`
 
 #### 6. Notification Service
 
@@ -476,6 +465,24 @@ Você vai calcular o status a partir do último evento ou persistir um read mode
 - RabbitMQ costuma ser didático para filas, retries e DLQ
 - Node/TS reduz fricção se já for seu terreno
 - React te deixa focar na visualização
+
+---
+
+## Playbook E2E — SAGA orquestrada (M1–M5)
+
+Suba todos os serviços (`bun dev:debug` ou mprocs). Crie um pedido pelo webclient ou monitor.
+
+| Milestone | Como testar | Sequência esperada na `eventTimeline(correlationId)` |
+|-----------|-------------|--------------------------------------------------------|
+| **M1** | Pedido criado | `order.created` → `order.inventory-reservation-requested` → `inventory.reserved` |
+| **M2** | Repetir até falha de estoque (~15%) | … → `inventory.failed` → `order.failed` |
+| **M3** | Happy path (~80% pay) | … → `order.payment-requested` → `payment.approved` → `order.inventory-confirmation-requested` → `inventory.confirmed` → `order.completed` |
+| **M4** | Repetir até falha de pagamento (~20%) | … → `payment.failed` → `order.inventory-release-requested` → `inventory.released` → `order.failed` |
+| **M5** | Redelivery at-least-once | Re-publicar mesmo `eventId` → `ProcessedInboundEvent` bloqueia efeito duplicado |
+
+Consulte status final: `orderById(id)` → `PROCESSING` | `COMPLETED` | `FAILED`.
+
+**Migration (dev):** em cada serviço com schema alterado, rode `bunx prisma migrate dev` (ou `prisma migrate reset` se aceitável).
 
 ---
 

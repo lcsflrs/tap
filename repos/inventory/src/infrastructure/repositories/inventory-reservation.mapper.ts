@@ -28,6 +28,16 @@ export class InventoryReservationMapper {
     };
   }
 
+  static toUpdatePersistence(
+    reservation: InventoryReservation,
+  ): Prisma.InventoryReservationUpdateInput {
+    const json = reservation.toJSON();
+    return {
+      status: json.status as PrismaInventoryReservationStatus,
+      failureReason: json.failureReason,
+    };
+  }
+
   static toDomain(
     row: InventoryReservationPersistenceRow,
   ): InventoryReservation {

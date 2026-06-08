@@ -7,6 +7,8 @@ import { OutboxModule } from './outbox/outbox.module';
 import { PrismaOutbox } from './outbox/prisma-outbox';
 import { PrismaModule } from './prisma/prisma.module';
 import { RabbitmqModule } from './rabbitmq/rabbitmq.module';
+import { ProcessedInboundEventRepository } from '../domain/processed-inbound/processed-inbound-event.repository';
+import { PrismaProcessedInboundEventRepository } from './processed-inbound/prisma-processed-inbound-event.repository';
 import { PaymentPrismaRepository } from './repositories/payment-prisma.repository';
 
 @Module({
@@ -15,9 +17,14 @@ import { PaymentPrismaRepository } from './repositories/payment-prisma.repositor
     PaymentPrismaRepository,
     PrismaDomainEventStore,
     PrismaOutbox,
+    PrismaProcessedInboundEventRepository,
     { provide: PaymentRepository, useExisting: PaymentPrismaRepository },
     { provide: DomainEventStore, useExisting: PrismaDomainEventStore },
     { provide: Outbox, useExisting: PrismaOutbox },
+    {
+      provide: ProcessedInboundEventRepository,
+      useExisting: PrismaProcessedInboundEventRepository,
+    },
   ],
   exports: [
     PrismaModule,
@@ -25,6 +32,7 @@ import { PaymentPrismaRepository } from './repositories/payment-prisma.repositor
     PaymentRepository,
     DomainEventStore,
     Outbox,
+    ProcessedInboundEventRepository,
   ],
 })
 export class InfrastructureModule {}

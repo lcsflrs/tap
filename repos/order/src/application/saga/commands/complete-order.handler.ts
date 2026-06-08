@@ -1,0 +1,62 @@
+import { Transactional } from '@nestjs-cls/transactional';
+import { NotFoundException } from '@nestjs/common';
+import { CommandHandler, ICommand, ICommandHandler } from '@nestjs/cqrs';
+import { Id } from 'src/domain/@shared/id';
+import { INVENTORY_CONFIRMED_ROUTING_KEY } from 'src/domain/events/routing-keys';
+import { ProcessedInboundEventRepository } from 'src/domain/processed-inbound/processed-inbound-event.repository';
+import { OrderRepository } from 'src/domain/repositories/order.repository';
+import { DomainEventPublisher } from '../../@shared/domain-event.publisher';
+import { skipDuplicateInbound } from '../inbound-dedupe';
+import { SagaStepResult } from '../saga-step-result';
+
+const PRODUCER = 'order-service';
+
+export class CompleteOrderCommand implements ICommand {
+  constructor(
+    public readonly orderId: string,
+    public readonly correlationId: string,
+    public readonly causationId?: string,
+    public readonly inboundEventId?: string,
+  ) {}
+}
+
+@CommandHandler(CompleteOrderCommand)
+export class CompleteOrderHandler implements ICommandHandler<
+  CompleteOrderCommand,
+  SagaStepResult
+> {
+  constructor(
+    private readonly orderRepository: OrderRepository,
+    private readonly domainEventPublisher: DomainEventPublisher,
+    private readonly processedInbound: ProcessedInboundEventRepository,
+  ) {}
+
+  @Transactional()
+  async execute(command: CompleteOrderCommand): Promise<SagaStepResult> {
+    const duplicate = await skipDuplicateInbound(
+      this.processedInbound,
+      command.orderId,
+      command.correlationId,
+      command.inboundEventId,
+      INVENTORY_CONFIRMED_ROUTING_KEY,
+    );
+    if (duplicate) return duplicate;
+
+    const order = await this.orderRepository.findById(new Id(command.orderId));
+    if (!order) {
+      throw new NotFoundException(`Order ${command.orderId} not found`);
+    }
+
+    order.onInventoryConfirmed();
+    await this.orderRepository.update(order);
+
+    const { correlationId, publishedCount } =
+      await this.domainEventPublisher.publishFrom(order, {
+        producer: PRODUCER,
+        correlationId: command.correlationId,
+        causationId: command.causationId,
+      });
+
+    return { orderId: command.orderId, correlationId, publishedCount };
+  }
+}

@@ -12,15 +12,15 @@ datasource db {
 // -----------------------------------------------
 
 model InventoryReservation {
-  id           String                     @id @default(uuid())
-  orderId      String                     @unique
-  status       InventoryReservationStatus @default(RESERVED)
+  id            String                     @id @default(uuid())
+  orderId       String                     @unique
+  status        InventoryReservationStatus @default(RESERVED)
   failureReason String?
-  createdAt    DateTime                   @default(now())
-  updatedAt    DateTime                   @updatedAt
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
 
-  items         InventoryReservationItem[]
-  domainEvents  InventoryDomainEvent[]
+  items        InventoryReservationItem[]
+  domainEvents InventoryDomainEvent[]
 }
 
 model InventoryReservationItem {
@@ -35,6 +35,8 @@ model InventoryReservationItem {
 
 enum InventoryReservationStatus {
   RESERVED
+  CONFIRMED
+  RELEASED
   FAILED
 }
 
@@ -82,6 +84,14 @@ model MessageOutbox {
   @@index([status, createdAt])
   @@index([correlationId])
   @@index([routingKey])
+}
+
+model ProcessedInboundEvent {
+  eventId     String   @id
+  eventType   String
+  processedAt DateTime @default(now())
+
+  @@index([processedAt])
 }
 
 enum OutboxStatus {

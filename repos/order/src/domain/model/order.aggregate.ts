@@ -3,8 +3,18 @@ import { Cents } from '../@shared/cents';
 import { Id } from '../@shared/id';
 import { ToJSON } from '../@shared/to-json';
 import { DomainEvent } from '../events/domain-event';
+import { OrderCompletedEvent } from '../events/order-completed.event';
 import { OrderCreatedEvent } from '../events/order-created.event';
+import type { OrderCreatedItemPayload } from '../events/order-created.payload';
+import { OrderFailedEvent } from '../events/order-failed.event';
+import { OrderInventoryConfirmationRequestedEvent } from '../events/order-inventory-confirmation-requested.event';
+import { OrderInventoryReleaseRequestedEvent } from '../events/order-inventory-release-requested.event';
+import { OrderInventoryReservationRequestedEvent } from '../events/order-inventory-reservation-requested.event';
+import { OrderPaymentRequestedEvent } from '../events/order-payment-requested.event';
+import type { SagaCommandPayload } from '../events/saga-command.payload';
+import { OrderFailurePhase } from './order-failure-phase.enum';
 import { OrderItem } from './order-item.entity';
+import { OrderSagaStep } from './order-saga-step.enum';
 import { OrderStatus } from './order-status.enum';
 
 export class Order extends AggregateRoot {
@@ -16,6 +26,9 @@ export class Order extends AggregateRoot {
     private readonly _totalInCents: Cents,
     private _status: OrderStatus,
     private readonly _installments: number,
+    private _sagaStep: OrderSagaStep = OrderSagaStep.AWAITING_RESERVE,
+    private _failureReason: string | null = null,
+    private _failurePhase: OrderFailurePhase | null = null,
   ) {
     super(id);
   }
@@ -46,8 +59,9 @@ export class Order extends AggregateRoot {
       shopId,
       items,
       totalInCents,
-      OrderStatus.PENDING,
+      OrderStatus.PROCESSING,
       installments,
+      OrderSagaStep.AWAITING_RESERVE,
     );
 
     order.apply(
@@ -58,14 +72,18 @@ export class Order extends AggregateRoot {
         items,
         totalInCents,
         installments,
-        OrderStatus.PENDING,
+        OrderStatus.PROCESSING,
       ),
     );
 
     return order;
   }
 
-  static fromJSON(json: ToJSON<Order>): Order {
+  static fromJSON(json: ToJSON<Order> & {
+    sagaStep?: OrderSagaStep;
+    failureReason?: string | null;
+    failurePhase?: OrderFailurePhase | null;
+  }): Order {
     const items = json.items.map((i) => OrderItem.fromJSON(i));
 
     const recalculatedTotal = items.reduce(
@@ -81,16 +99,12 @@ export class Order extends AggregateRoot {
       recalculatedTotal,
       OrderStatus[json.status as keyof typeof OrderStatus],
       json.installments,
+      json.sagaStep ?? OrderSagaStep.AWAITING_RESERVE,
+      json.failureReason ?? null,
+      json.failurePhase ?? null,
     );
   }
 
-  /**
-   * Retorna e limpa os eventos não comitados (padrão Nest CQRS).
-   *
-   * Importante: `getUncommittedEvents()` devolve a referência ao array interno;
-   * `commit()` esvazia esse array. É preciso copiar antes do `commit`, senão o
-   * retorno fica vazio.
-   */
   pullDomainEvents(): DomainEvent[] {
     const events = [...this.getUncommittedEvents()] as DomainEvent[];
     this.commit();
@@ -105,6 +119,148 @@ export class Order extends AggregateRoot {
     return this._totalInCents;
   }
 
+  get sagaStep(): OrderSagaStep {
+    return this._sagaStep;
+  }
+
+  get failureReason(): string | null {
+    return this._failureReason;
+  }
+
+  get failurePhase(): OrderFailurePhase | null {
+    return this._failurePhase;
+  }
+
+  requestInventoryReservation(): void {
+    if (this.isTerminal()) return;
+    if (this._sagaStep !== OrderSagaStep.AWAITING_RESERVE) return;
+
+    this._sagaStep = OrderSagaStep.AWAITING_INVENTORY_RESULT;
+    this.apply(
+      new OrderInventoryReservationRequestedEvent(this.buildSagaCommandPayload()),
+    );
+  }
+
+  onInventoryReserved(): void {
+    if (this.isTerminal()) return;
+    if (this._sagaStep !== OrderSagaStep.AWAITING_INVENTORY_RESULT) return;
+
+    this._sagaStep = OrderSagaStep.AWAITING_PAYMENT;
+    this.apply(
+      new OrderPaymentRequestedEvent(this.buildSagaCommandPayload()),
+    );
+  }
+
+  onInventoryFailed(reason: string): void {
+    if (this.isTerminal()) return;
+    if (this._sagaStep !== OrderSagaStep.AWAITING_INVENTORY_RESULT) return;
+
+    this.markFailed(reason, OrderFailurePhase.INVENTORY);
+  }
+
+  onPaymentApproved(): void {
+    if (this.isTerminal()) return;
+    if (this._sagaStep !== OrderSagaStep.AWAITING_PAYMENT) return;
+
+    this._sagaStep = OrderSagaStep.AWAITING_CONFIRM;
+    this.apply(
+      new OrderInventoryConfirmationRequestedEvent(
+        this.buildSagaCommandPayload(),
+      ),
+    );
+  }
+
+  onPaymentFailed(reason: string): void {
+    if (this.isTerminal()) return;
+    if (this._sagaStep !== OrderSagaStep.AWAITING_PAYMENT) return;
+
+    this._failureReason = reason;
+    this._sagaStep = OrderSagaStep.AWAITING_RELEASE;
+    this.apply(
+      new OrderInventoryReleaseRequestedEvent(this.buildSagaCommandPayload()),
+    );
+  }
+
+  onInventoryConfirmed(): void {
+    if (this.isTerminal()) return;
+    if (this._sagaStep !== OrderSagaStep.AWAITING_CONFIRM) return;
+
+    this._status = OrderStatus.COMPLETED;
+    this._sagaStep = OrderSagaStep.DONE;
+    this.apply(
+      new OrderCompletedEvent({
+        orderId: this.id.toJSON(),
+        status: OrderStatus.COMPLETED,
+        totalInCents: this._totalInCents.value,
+        completedAt: new Date().toISOString(),
+      }),
+    );
+  }
+
+  onInventoryReleased(_reason?: string): void {
+    if (this.isTerminal()) return;
+    if (this._sagaStep !== OrderSagaStep.AWAITING_RELEASE) return;
+
+    const reason =
+      this._failureReason ?? 'Payment failed — inventory released';
+    this.markFailed(reason, OrderFailurePhase.PAYMENT);
+  }
+
+  private isTerminal(): boolean {
+    return (
+      this._sagaStep === OrderSagaStep.DONE ||
+      this._status === OrderStatus.COMPLETED ||
+      this._status === OrderStatus.FAILED
+    );
+  }
+
+  private markFailed(reason: string, phase: OrderFailurePhase): void {
+    this._status = OrderStatus.FAILED;
+    this._sagaStep = OrderSagaStep.DONE;
+    this._failureReason = reason;
+    this._failurePhase = phase;
+    this.apply(
+      new OrderFailedEvent({
+        orderId: this.id.toJSON(),
+        status: OrderStatus.FAILED,
+        failureReason: reason,
+        failurePhase: phase,
+        totalInCents: this._totalInCents.value,
+        failedAt: new Date().toISOString(),
+      }),
+    );
+  }
+
+  private buildSagaCommandPayload(): SagaCommandPayload {
+    const shopIdNumber = Number.parseInt(this._shopId.toJSON(), 10);
+    const customerIdNumber = Number.parseInt(this._customerId.toJSON(), 10);
+
+    const items: OrderCreatedItemPayload[] = this._items.map((item) => {
+      const json = item.toJSON();
+      return {
+        shopProduct: {
+          id: json.productId,
+          name: json.productName,
+          shopId: shopIdNumber,
+          priceInCents: json.unitPriceInCents,
+        },
+        quantity: json.quantity,
+        productPriceInCents: json.unitPriceInCents,
+      };
+    });
+
+    return {
+      orderId: this.id.toJSON(),
+      customerId: customerIdNumber,
+      shopId: shopIdNumber,
+      installments: this._installments,
+      status: this._status,
+      items,
+      totalInCents: this._totalInCents.value,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
   toJSON() {
     return {
       id: this.id.toJSON(),
@@ -114,6 +270,9 @@ export class Order extends AggregateRoot {
       totalInCents: this._totalInCents.value,
       status: this._status,
       installments: this._installments,
+      sagaStep: this._sagaStep,
+      failureReason: this._failureReason,
+      failurePhase: this._failurePhase,
     };
   }
 }

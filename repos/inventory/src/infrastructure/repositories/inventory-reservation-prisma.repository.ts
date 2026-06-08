@@ -23,6 +23,13 @@ export class InventoryReservationPrismaRepository extends InventoryReservationRe
     return { createdAt: created.createdAt };
   }
 
+  async update(reservation: InventoryReservation): Promise<void> {
+    await this.txHost.tx.inventoryReservation.update({
+      where: { id: reservation.id.toJSON() },
+      data: InventoryReservationMapper.toUpdatePersistence(reservation),
+    });
+  }
+
   async findByOrderId(orderId: Id): Promise<InventoryReservation | null> {
     const row = await this.txHost.tx.inventoryReservation.findUnique({
       where: { orderId: orderId.toJSON() },

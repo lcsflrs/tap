@@ -7,6 +7,8 @@ import { OutboxModule } from './outbox/outbox.module';
 import { PrismaOutbox } from './outbox/prisma-outbox';
 import { PrismaModule } from './prisma/prisma.module';
 import { RabbitmqModule } from './rabbitmq/rabbitmq.module';
+import { ProcessedInboundEventRepository } from '../domain/processed-inbound/processed-inbound-event.repository';
+import { PrismaProcessedInboundEventRepository } from './processed-inbound/prisma-processed-inbound-event.repository';
 import { InventoryReservationPrismaRepository } from './repositories/inventory-reservation-prisma.repository';
 
 @Module({
@@ -15,12 +17,17 @@ import { InventoryReservationPrismaRepository } from './repositories/inventory-r
     InventoryReservationPrismaRepository,
     PrismaDomainEventStore,
     PrismaOutbox,
+    PrismaProcessedInboundEventRepository,
     {
       provide: InventoryReservationRepository,
       useExisting: InventoryReservationPrismaRepository,
     },
     { provide: DomainEventStore, useExisting: PrismaDomainEventStore },
     { provide: Outbox, useExisting: PrismaOutbox },
+    {
+      provide: ProcessedInboundEventRepository,
+      useExisting: PrismaProcessedInboundEventRepository,
+    },
   ],
   exports: [
     PrismaModule,
@@ -28,6 +35,7 @@ import { InventoryReservationPrismaRepository } from './repositories/inventory-r
     InventoryReservationRepository,
     DomainEventStore,
     Outbox,
+    ProcessedInboundEventRepository,
   ],
 })
 export class InfrastructureModule {}

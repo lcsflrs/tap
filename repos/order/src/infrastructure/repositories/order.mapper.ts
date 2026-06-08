@@ -1,7 +1,13 @@
+import { OrderFailurePhase } from 'src/domain/model/order-failure-phase.enum';
+import { OrderSagaStep } from 'src/domain/model/order-saga-step.enum';
 import { OrderStatus } from 'src/domain/model/order-status.enum';
 import { Order } from 'src/domain/model/order.aggregate';
 import type { Prisma } from '../../../generated/prisma/client';
-import type { OrderStatus as PrismaOrderStatus } from '../../../generated/prisma/enums';
+import type {
+  OrderFailurePhase as PrismaOrderFailurePhase,
+  OrderSagaStep as PrismaOrderSagaStep,
+  OrderStatus as PrismaOrderStatus,
+} from '../../../generated/prisma/enums';
 
 export type OrderPersistenceRow = Prisma.OrderGetPayload<{
   include: { items: true };
@@ -21,6 +27,9 @@ export class OrderMapper {
       shopId,
       installments: json.installments,
       status: json.status as PrismaOrderStatus,
+      sagaStep: json.sagaStep as PrismaOrderSagaStep,
+      failureReason: json.failureReason,
+      failurePhase: json.failurePhase as PrismaOrderFailurePhase | null,
       items: {
         create: json.items.map((item) => ({
           productId: item.productId,
@@ -29,6 +38,17 @@ export class OrderMapper {
           unitPriceInCents: item.unitPriceInCents,
         })),
       },
+    };
+  }
+
+  static toUpdatePersistence(order: Order): Prisma.OrderUpdateInput {
+    const json = order.toJSON();
+
+    return {
+      status: json.status as PrismaOrderStatus,
+      sagaStep: json.sagaStep as PrismaOrderSagaStep,
+      failureReason: json.failureReason,
+      failurePhase: json.failurePhase as PrismaOrderFailurePhase | null,
     };
   }
 
@@ -47,6 +67,9 @@ export class OrderMapper {
       totalInCents: 0,
       status: row.status as OrderStatus,
       installments: row.installments,
+      sagaStep: row.sagaStep as OrderSagaStep,
+      failureReason: row.failureReason,
+      failurePhase: row.failurePhase as OrderFailurePhase | null,
     });
   }
 }

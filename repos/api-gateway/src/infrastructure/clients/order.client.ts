@@ -9,10 +9,8 @@ import {
 import { ClientError, GraphQLClient, gql } from 'graphql-request';
 import { EventLogEntry } from '../../application/event-log/dto/event-log-entry.model';
 import { CreateOrderInput } from '../../application/order/dto/create-order.input';
-import {
-  CreatedOrder,
-  OrderStatus,
-} from '../../application/order/dto/created-order.model';
+import { CreatedOrder } from '../../application/order/dto/created-order.model';
+import { OrderModel, OrderStatus } from '../../application/order/dto/order.model';
 
 const CREATE_ORDER_MUTATION = gql`
   mutation CreateOrder($input: CreateOrderInput!) {
@@ -21,6 +19,19 @@ const CREATE_ORDER_MUTATION = gql`
       status
       totalInCents
       correlationId
+    }
+  }
+`;
+
+const ORDER_BY_ID_QUERY = gql`
+  query OrderById($id: String!) {
+    orderById(id: $id) {
+      id
+      status
+      totalInCents
+      installments
+      failureReason
+      failurePhase
     }
   }
 `;
@@ -49,6 +60,10 @@ type CreateOrderResponse = {
     totalInCents: number;
     correlationId: string;
   };
+};
+
+type OrderByIdResponse = {
+  orderById: OrderModel;
 };
 
 type EventTimelineResponse = {
@@ -83,6 +98,18 @@ export class OrderClient {
       return createOrder;
     } catch (err) {
       throw this.translate(err, 'createOrder');
+    }
+  }
+
+  async orderById(id: string): Promise<OrderModel> {
+    try {
+      const { orderById } = await this.client.request<OrderByIdResponse>(
+        ORDER_BY_ID_QUERY,
+        { id },
+      );
+      return orderById;
+    } catch (err) {
+      throw this.translate(err, 'orderById');
     }
   }
 

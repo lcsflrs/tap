@@ -1,7 +1,5 @@
-import { Field, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
-import { OrderStatus } from '../../../../generated/prisma/client';
-
-registerEnumType(OrderStatus, { name: 'OrderStatus' });
+import { Field, Int, ObjectType } from '@nestjs/graphql';
+import { OrderStatus } from 'src/domain/model/order-status.enum';
 
 @ObjectType()
 export class CreatedOrder {
