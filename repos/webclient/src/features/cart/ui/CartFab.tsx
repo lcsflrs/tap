@@ -21,6 +21,12 @@ export function CartFab() {
           className="fixed right-5 bottom-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-[0_6px_16px_rgba(0,0,0,0.22)]"
         >
           <ShoppingCart className="h-6 w-6" strokeWidth={2} />
+          <span
+            aria-hidden
+            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold leading-none text-brand shadow-sm"
+          >
+            {totalQuantity}
+          </span>
         </motion.button>
       ) : null}
     </AnimatePresence>

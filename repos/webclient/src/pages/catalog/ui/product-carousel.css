@@ -1,3 +1,12 @@
+.product-entrance {
+  opacity: 0;
+}
+
+.product-card-fade-in {
+  opacity: 1;
+  transition: opacity 0.5s ease-in-out;
+}
+
 .catalog-carousel-title {
   margin: 0;
   padding-inline: 1rem;
@@ -22,7 +31,7 @@
   background: linear-gradient(
     to right,
     transparent,
-    var(--background, #e5e7eb)
+    color-mix(in srgb, var(--background, #e5e7eb) 55%, transparent)
   );
 }
 

@@ -14,7 +14,7 @@ export function CatalogPage({ id }: CatalogPageProps) {
 
   return (
     <div className="flex flex-col gap-4 py-4">
-      {categories.map((category) => {
+      {categories.map((category, index) => {
         const items = products.filter(
           (product) => product.categoryId === category.id,
         );
@@ -26,6 +26,7 @@ export function CatalogPage({ id }: CatalogPageProps) {
             key={category.id}
             title={category.title}
             items={carouselItems}
+            index={index}
           />
         );
       })}
