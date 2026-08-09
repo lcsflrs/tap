@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tap
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - tap_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tap"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+
+  migrate:
+    profiles: [migrate]
+    image: oven/bun:1.2-debian
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL_ORDER: postgresql://postgres:postgres@postgres:5432/tap?schema=orders
+      DATABASE_URL_PAYMENT: postgresql://postgres:postgres@postgres:5432/tap?schema=payment
+      DATABASE_URL_INVENTORY: postgresql://postgres:postgres@postgres:5432/tap?schema=inventory
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_SKIP_WAIT: "true"
+    command: ["sh", "-c", "bun install --frozen-lockfile && bash scripts/db-migrate.sh"]
+
+volumes:
+  tap_pg_data:

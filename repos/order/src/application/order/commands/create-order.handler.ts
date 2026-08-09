@@ -2,7 +2,7 @@ import { Transactional } from '@nestjs-cls/transactional';
 import { CommandHandler, ICommand, ICommandHandler } from '@nestjs/cqrs';
 import { OrderRepository } from 'src/domain/repositories/order.repository';
 import { OrderStatus } from 'src/domain/model/order-status.enum';
-import { DomainEventPublisher } from '../../@shared/domain-event.publisher';
+import { DomainEventPublisher } from '@tap/kernel/application';
 import { CreateOrderInput } from '../dto/create-order.input';
 import { buildOrderFromCreateInput } from '../factories/create-order.factory';
 

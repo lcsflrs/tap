@@ -6,8 +6,8 @@ import {
   Query,
   Resolver,
 } from '@nestjs/graphql';
-import { PrismaService } from '../infrastructure/prisma/prisma.service';
-import { RabbitmqService } from '../infrastructure/rabbitmq/rabbitmq.service';
+import { RabbitmqService } from '@tap/kernel/infrastructure';
+import { PrismaClient } from '../../generated/prisma/client';
 
 @ObjectType('HealthDependency')
 export class HealthDependencyModel {
@@ -40,6 +40,13 @@ export class HealthModel {
 
   @Field(() => GraphQLISODateTime)
   checkedAt: Date;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Profundidade da DLQ terminal (tap-eda.dlq). Null quando não foi possível consultar o broker.',
+  })
+  dlqDepth: number | null;
 }
 
 @Resolver()
@@ -48,7 +55,7 @@ export class HealthResolver {
 
   constructor(
     private readonly rabbit: RabbitmqService,
-    private readonly prisma: PrismaService,
+    private readonly prisma: PrismaClient,
   ) {}
 
   @Query(() => HealthModel, { description: 'Health check do serviço' })
@@ -72,12 +79,13 @@ export class HealthResolver {
       dependencies,
       uptimeSeconds: Math.floor(process.uptime()),
       checkedAt: new Date(),
+      dlqDepth: await this.rabbit.dlqDepth(),
     };
   }
 
   private async checkPostgres(): Promise<HealthDependencyModel> {
     try {
-      await this.prisma.client.$queryRaw`SELECT 1`;
+      await this.prisma.$queryRaw`SELECT 1`;
       return { name: 'postgres', status: 'up', details: null };
     } catch (err) {
       return {

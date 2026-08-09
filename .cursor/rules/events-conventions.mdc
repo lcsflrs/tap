@@ -1,6 +1,6 @@
 ---
-description: Convenções canônicas para eventos, outbox, command handlers e consumers nos serviços order/payment/inventory
-globs: repos/{order,payment,inventory}/src/domain/events/**,repos/{order,payment,inventory}/src/application/@shared/domain-event*,repos/{order,payment,inventory}/src/application/**/commands/**,repos/{order,payment,inventory}/src/application/**/*consumer*,repos/{order,payment,inventory}/src/infrastructure/events/**,repos/{order,payment,inventory}/src/infrastructure/outbox/**,repos/{order,payment,inventory}/prisma/schema.prisma
+description: Convenções canônicas para eventos, outbox, command handlers e consumers nos serviços order/payment/inventory (modelo pós-kernel)
+globs: repos/{order,payment,inventory}/src/domain/events/**,repos/{order,payment,inventory}/src/domain/model/**,repos/{order,payment,inventory}/src/application/**/commands/**,repos/{order,payment,inventory}/src/application/**/*consumer*,repos/{order,payment,inventory}/src/infrastructure/prisma/**,repos/{order,payment,inventory}/src/infrastructure/infrastructure.module.ts,repos/{order,payment,inventory}/prisma/schema.prisma,repos/kernel/src/**
 alwaysApply: false
 ---
 
@@ -23,7 +23,7 @@ await this.rabbitmq.publish('payment.approved', envelope);
 async execute(cmd: ApprovePaymentCommand) {
   const payment = Payment.approveForOrder(id, orderId, total, installments);
   await this.paymentRepository.save(payment);
-  const { correlationId } = await this.domainEventPublisher.publishFrom(payment, {
+  await this.domainEventPublisher.publishFrom(payment, {
     producer: 'payment-service',
     correlationId: cmd.correlationId,
     causationId: cmd.causationId,
@@ -31,18 +31,41 @@ async execute(cmd: ApprovePaymentCommand) {
 }
 ```
 
+## Fronteira kernel / serviço
+
+O scaffolding EDA vive em `@tap/kernel` e é **importado, nunca copiado**.
+
+| Importe de | Símbolos |
+|---|---|
+| `@tap/kernel/domain` | `AggregateRoot`, `Entity`, `ValueObject`, `Id`, `Cents`, `ToJSON`, `DomainEvent`, `DomainEventStore`, `Outbox`, `ProcessedInboundEventRepository` |
+| `@tap/kernel/application` | `DomainEventPublisher`, `DomainEventEnvelope`, `parseDomainEventEnvelope`, `buildDomainEventEnvelope`, `newCorrelationId` |
+| `@tap/kernel/infrastructure` | `PrismaModule`, `extractSchemaFromUrl`, `DOMAIN_EVENT_DELEGATE`, `PrismaDomainEventStore`, `PrismaOutbox`, `PrismaProcessedInboundEventRepository`, `OutboxModule`, `RabbitmqModule`, `RabbitmqService`, `EXCHANGE_NAME`, `PoisonMessageError`, `DLX_NAME`, `DLQ_NAME`, `AllExceptionsFilter` |
+
+Contratos gRPC (`order` ↔ `api-gateway`) vêm de `@tap/contracts/order/v1`, gerados
+a partir de `repos/contracts/proto/order/v1/order.proto`.
+
+Implementação **local de cada serviço** (nunca no kernel): agregados, entidades e
+enums de contexto; `domain/events/routing-keys.ts`; `*.event.ts` e `*.payload.ts`;
+portas de repositório e seus adapters Prisma; handlers CQRS; consumers;
+`infrastructure/prisma/prisma-kernel.module.ts`; `infrastructure.module.ts`.
+
 ## Adicionar um evento novo (checklist)
 
-1. **Routing key** em `src/domain/events/routing-keys.ts` — `context.verb` em kebab
-   (`order.created`, `payment.failed`, `inventory.reserved`).
+1. **Routing key** em `src/domain/events/routing-keys.ts` — `contexto.fato-no-passado`
+   em kebab (`order.created`, `payment.failed`, `inventory.reserved`).
 2. **Payload** em `src/domain/events/<name>.payload.ts` — só tipos serializáveis
    (strings, numbers, booleans, ISO dates, arrays/objects simples).
 3. **Event class** em `src/domain/events/<name>.event.ts` estendendo
-   `DomainEvent<TPayload>`, com `EVENT_TYPE`/`EVENT_VERSION` estáticos e
-   `aggregateType`/`aggregateId`/`toPayload()`.
+   `DomainEvent<TPayload>` de `@tap/kernel/domain`, com `EVENT_TYPE`/`EVENT_VERSION`
+   estáticos e `aggregateType`/`aggregateId`/`toPayload()`.
 4. **Aggregate** chama `this.apply(new FooEvent(...))` no factory/método que causa o fato.
-5. Nada a mudar em `PrismaDomainEventStore` nem no `OutboxWorkerService` — eles
-   são genéricos.
+5. **Consumidor** (se houver): consumer fino + command handler com dedupe (abaixo).
+
+**Nada a criar:** event store, outbox, worker, envelope, dedupe e conexão com o
+broker já existem em `@tap/kernel` e são genéricos. Se a tarefa parece exigir um
+arquivo novo em `src/**/@shared/`, você está prestes a duplicar o kernel — pare.
+
+Receita completa ponta a ponta: `repos/order/docs/08-recipes.md` (Receita C).
 
 ## Consumer fino (template)
 
@@ -53,37 +76,41 @@ Consumer **não** tem lógica de domínio. Ele valida, mapeia e dispara comando.
 export class OrderCreatedConsumer implements OnModuleInit {
   private readonly logger = new Logger(OrderCreatedConsumer.name);
   constructor(
-    private readonly rabbitmq: RabbitmqService,
+    private readonly rabbitmq: RabbitmqService,          // + PoisonMessageError
     private readonly commandBus: CommandBus,
   ) {}
 
-  async onModuleInit() {
+  async onModuleInit(): Promise<void> {
     await this.rabbitmq.subscribe(
       'payment.order.created',                    // fila única por (serviço, evento)
       [ORDER_CREATED_ROUTING_KEY],
       async (msg) => {
         const envelope = parseDomainEventEnvelope<OrderCreatedPayload>(msg);
         if (!envelope || envelope.eventType !== ORDER_CREATED_ROUTING_KEY) {
-          this.logger.warn('Invalid order.created envelope; dropping');
-          return;                                 // ack silencioso — não envia p/ DLQ
+          // poison → DLQ sem retry (nunca `return` / ack silencioso)
+          throw new PoisonMessageError('Invalid order.created envelope');
         }
         await this.commandBus.execute(
           new ApprovePaymentCommand(
             envelope.payload.orderId,
             envelope.payload.totalInCents,
-            envelope.payload.installments,
             envelope.correlationId,               // SEMPRE propagar
-            envelope.eventId,                     // vira causationId no próximo evento
+            envelope.eventId,                     // causationId do próximo evento
+            envelope.eventId,                     // inboundEventId — chave do dedupe
           ),
         );
       },
+      // omitido = 'default'. Use 'fast' no caminho de pagamento; false no realtime.
     );
   }
 }
 ```
 
 Nome da fila: **`<service>.<routing-key>`** (ex.: `payment.order.created`,
-`inventory.order.created`). Cada serviço tem a sua fila — não compartilhe.
+`inventory.order.inventory-reservation-requested`). Cada serviço tem a sua fila —
+não compartilhe. O `envelope.eventId` é passado **duas vezes**: como `causationId`
+(rastreabilidade) e como `inboundEventId` (dedupe). Envelope inválido →
+`PoisonMessageError` → DLQ sem retry. Erro transitório → retry com backoff no kernel.
 
 ## Command handler (template)
 
@@ -93,10 +120,19 @@ export class ApprovePaymentHandler implements ICommandHandler<ApprovePaymentComm
   constructor(
     private readonly paymentRepository: PaymentRepository,
     private readonly domainEventPublisher: DomainEventPublisher,
+    private readonly processedInbound: ProcessedInboundEventRepository,
   ) {}
 
   @Transactional()                                // << obrigatório
   async execute(cmd: ApprovePaymentCommand) {
+    if (cmd.inboundEventId) {                     // << dedupe at-least-once
+      const isNew = await this.processedInbound.tryMarkProcessed(
+        cmd.inboundEventId,
+        ORDER_CREATED_ROUTING_KEY,
+      );
+      if (!isNew) return /* resultado do processamento anterior */;
+    }
+
     const payment = Payment.approveForOrder(/* ... */);
     await this.paymentRepository.save(payment);   // usa txHost.tx.* (Prisma transacional)
     await this.domainEventPublisher.publishFrom(payment, {
@@ -108,6 +144,10 @@ export class ApprovePaymentHandler implements ICommandHandler<ApprovePaymentComm
 }
 ```
 
+O dedupe roda **dentro da mesma transação** do handler — nunca no consumer. No
+`order`, os sete handlers de saga extraem esse bloco para o helper local
+`src/application/saga/inbound-dedupe.ts`.
+
 ## Versionamento (`eventVersion`)
 
 - Campos novos **opcionais** → NÃO bumpar `EVENT_VERSION` (compatível).
@@ -117,21 +157,55 @@ export class ApprovePaymentHandler implements ICommandHandler<ApprovePaymentComm
 
 ## Schema Prisma — anatomia obrigatória
 
-Cada serviço de domínio tem **exatamente** esses 3 blocos no `prisma/schema.prisma`:
+Cada serviço de domínio tem **exatamente** esses blocos no `prisma/schema.prisma`:
 
 1. Agregado(s) de estado (ex.: `Order`, `Payment`, `InventoryReservation`).
 2. `<Aggregate>DomainEvent` — event store por agregado, com
-   `@@unique([aggregateId, aggregateVersion])`.
+   `@@unique([aggregateId, aggregateVersion])`. O nome do delegate é informado ao
+   kernel via `{ provide: DOMAIN_EVENT_DELEGATE, useValue: 'orderDomainEvent' }`.
 3. `MessageOutbox` + enum `OutboxStatus { PENDING, PUBLISHED, FAILED }` com
    `@@index([status, createdAt])`.
+4. `ProcessedInboundEvent` — dedupe por `eventId` (obrigatório em quem consome).
 
 Não compartilhar schema PG entre serviços: `DATABASE_URL=...?schema=<service>`.
 
-## Proibições
+## Anti-padrões detectáveis
 
-- ❌ `rabbitmq.publish(...)` direto em handler / resolver / service de domínio.
-- ❌ Consumer chamando repositório/Prisma direto. Sempre via `CommandBus`.
-- ❌ `correlationId` gerado dentro do handler quando a mensagem veio de fora —
-  propague o do envelope.
-- ❌ Lógica de negócio em resolvers GraphQL — use CQRS (`CommandBus`/`QueryBus`).
-- ❌ Campos não-serializáveis em payloads (Date objects, classes, `undefined`).
+Se o diff contém qualquer um destes, está errado:
+
+1. ❌ **Arquivo do kernel copiado para dentro de um serviço** — qualquer novo
+   `src/domain/@shared/*`, `src/application/@shared/domain-event.*`,
+   `src/infrastructure/{outbox,rabbitmq,events,processed-inbound}/*`. Importe de
+   `@tap/kernel`.
+2. ❌ **`RabbitmqService.publish(...)` em código de aplicação** (handler, resolver,
+   service de domínio). Só o `OutboxWorkerService` publica no write-path.
+3. ❌ **Handler de escrita sem `@Transactional()`** — event store, outbox e
+   repositório precisam da mesma unidade de trabalho.
+4. ❌ **Editar `repos/contracts/src/generated/**` à mão** — o arquivo tem header
+   `DO NOT EDIT`. Altere `proto/order/v1/order.proto` e rode
+   `bun run --cwd repos/contracts generate`.
+5. ❌ **Consumer chamando repositório/Prisma direto.** Sempre via `CommandBus`.
+6. ❌ **Handler de evento externo sem dedupe** por `inboundEventId`. A entrega é
+   at-least-once; sem `tryMarkProcessed` o efeito colateral duplica.
+7. ❌ **`correlationId` gerado dentro do handler quando a mensagem veio de fora** —
+   propague o do envelope.
+8. ❌ **Lógica de negócio em resolvers GraphQL** — use CQRS (`CommandBus`/`QueryBus`).
+9. ❌ **Campos não-serializáveis em payloads** (`Date` cru, classes, `undefined`).
+10. ❌ **Consumer que faz `return` em envelope inválido** — isso vira `ack` silencioso.
+    Lance `PoisonMessageError` para a mensagem ir à DLQ. Exceção: `realtime`
+    (`retryPolicy: false`), onde o fan-out ao vivo pode logar e descartar.
+
+## Onde é permitido divergir
+
+Estas convenções não são imutáveis, mas o desvio é **registrado antes** de ser
+escrito:
+
+- **Padrão de código ou de camada** (handler, outbox, evento, import do kernel):
+  atualize `repos/order/docs/` — o docset canônico — e só então escreva o código
+  divergente.
+- **Decisão arquitetural ampla** (novo serviço, mudança de topologia, versionar um
+  write-model fora do kernel): registre um ADR em `docs/adr/` seguindo o
+  procedimento em `docs/adr/README.md`. Ver `ADR-004` para o trade-off do kernel
+  compartilhado.
+
+Divergir em silêncio é o único caminho proibido.

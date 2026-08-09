@@ -1,4 +1,4 @@
-import { DomainEvent } from './domain-event';
+import { DomainEvent } from '@tap/kernel/domain';
 import { ORDER_INVENTORY_RELEASE_REQUESTED_ROUTING_KEY } from './routing-keys';
 import type { SagaCommandPayload } from './saga-command.payload';
 

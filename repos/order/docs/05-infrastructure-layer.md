@@ -6,7 +6,7 @@ Implementar as **portas** declaradas no domínio. Abrigar adapters técnicos (Pr
 
 ## Ligação porta ↔ adapter (`infrastructure.module.ts`)
 
-```1:31:repos/api-gateway/src/infrastructure/infrastructure.module.ts
+```1:31:repos/order/src/infrastructure/infrastructure.module.ts
 import { Module } from '@nestjs/common';
 import { DomainEventStore } from 'src/domain/events/domain-event.store';
 import { Outbox } from 'src/domain/outbox/outbox';
@@ -123,7 +123,7 @@ A lógica de publicação respeita três invariantes:
 2. **Publicou no broker mas falhou ao marcar `PUBLISHED`:** tenta retry inline com backoff (`postPublishBackoffMs`). Se todos falharem, desiste silenciosamente — **sem** incrementar `attempts` (envio foi bem-sucedido). O ciclo seguinte vai re-publicar. Consumidor **precisa deduplicar por `eventId`**.
 3. **Shutdown gracioso:** drena a iteração em curso por até `shutdownDrainMs`, evitando matar uma iteração que acabou de publicar mas ainda não atualizou o status.
 
-```18:24:repos/api-gateway/src/infrastructure/outbox/outbox-worker.service.ts
+```18:24:repos/kernel/src/infrastructure/outbox/outbox-worker.service.ts
 /**
  * Lê mensagens PENDING na tabela MessageOutbox e publica no exchange topic.
  *
@@ -137,21 +137,42 @@ A lógica de publicação respeita três invariantes:
 
 ### `RabbitmqService`
 
-- Exchange único: `tap-eda.events` (`topic`, `durable`).
+- Exchange principal: `tap-eda.events` (`topic`, `durable`).
+- Topologia de retry/DLQ (declarada no kernel):
+  - DLX `tap-eda.dlx` (fanout) + fila terminal `tap-eda.dlq` (durable, sem TTL).
+  - Filas de trabalho com `x-dead-letter-exchange: tap-eda.dlx`.
+  - Filas de retry por delay (`tap-eda.retry.<D>ms`) com TTL; ao expirar, voltam à fila de origem via **default exchange** (routing key = nome da fila de origem), sem re-publicar no exchange principal.
 - Conexão via `amqp-connection-manager` (reconexão automática).
 - Métodos:
   - `publish(routingKey, message)` — usado pelo **worker**, ninguém mais.
-  - `subscribe(queue, routingKeys[], handler)` — usado por consumers internos (se houver). No `api-gateway` atual não há subscribers no write-path, mas a API existe.
+  - `subscribe(queue, routingKeys[], handler, options?)` — usado pelos consumers finos. `options.retryPolicy` é `'default'` | `'fast'` | `false` (default `'default'`).
+  - `dlqDepth()` — profundidade da DLQ para o health check.
 - Mensagens sempre JSON (`Buffer.from(JSON.stringify(...))`, `contentType: application/json`).
-- `nack(msg, false, false)` em erro = drop; o padrão de retry/DLQ deve ser implementado por serviço consumidor (não é responsabilidade do publisher).
+- Classificação de falha no consumo:
+  - **Poison** (`PoisonMessageError` ou JSON inválido) → `nack(requeue=false)` → DLQ via DLX da fila. Sem retry.
+  - **Transitório** (qualquer outra exceção) → republica na fila de retry do nível, `ack` da original. Header `x-tap-attempt` conta tentativas. Esgotado o limite → publica na DLX com `x-tap-dlq-reason: retries-exhausted` e `ack`.
+  - **`retryPolicy: false`** (fila efêmera do `realtime`) → `ack` + log; não declara DLX na fila.
+- Env: `CONSUMER_RETRY_ENABLED`, `CONSUMER_RETRY_DELAYS_MS` (default `5000,30000,300000`), `CONSUMER_RETRY_DELAYS_MS_FAST` (default `1000,5000,15000`). Tentativas = `delays.length + 1`.
+- Migração de filas: argumentos são imutáveis. Em dev, `bun run dev:down && bun run dev:up` (RabbitMQ sem volume). Em ambiente persistente: parar consumidores, `rabbitmqctl delete_queue <nome>`, subir de novo. O kernel loga mensagem acionável em `PRECONDITION_FAILED` (406).
+
+No `order`, os sete consumers da saga vivem em `application/saga/consumers/`; em `payment` e `inventory`, em `application/<contexto-consumido>/`. Caminho de pagamento (`payment.order.payment-requested`, `order.saga.payment.approved`, `order.saga.payment.failed`) usa `retryPolicy: 'fast'`.
+
+Replay manual a partir da DLQ: [`docs/recipes/replay-da-dlq.md`](../../../docs/recipes/replay-da-dlq.md).
 
 ## Entrypoints (`infrastructure/entrypoint/`)
+
+### gRPC (integração BFF)
+
+- `OrderGrpcController` expõe `tap.order.v1.OrderService` na porta `ORDER_GRPC_URL` (padrão `:50052`).
+- Mesmo padrão dos resolvers GraphQL: delega a `CommandBus` / `QueryBus`.
+- Contrato em `repos/contracts/proto/order/v1/order.proto`.
+- `GrpcExceptionFilter` traduz `BadRequestException` / `NotFoundException` para status gRPC.
 
 ### Resolvers GraphQL
 
 - `@Resolver()` sem decoradores extras.
 - Mutations disparam `CommandBus.execute(new XxxCommand(input))`. **Nunca** chamar o handler direto.
-- Queries podem ler do Prisma direto para casos simples (ex.: `eventTimeline`).
+- Queries delegam ao `QueryBus` (ex.: `eventTimeline` via `EventTimelineQuery`).
 - Descrições via `description:` em cada `@Mutation` / `@Query` / `@Field`.
 - DTOs (`@InputType`, `@ObjectType`) ficam em `application/<contexto>/dto/` (regra da camada — a fronteira é o resolver).
 
@@ -162,5 +183,5 @@ A lógica de publicação respeita três invariantes:
 
 ## Health & Bootstrap
 
-- `HealthResolver` expõe `Query { health: String }` retornando `'ok'`. Usado por probes externos.
-- `main.ts` configura CORS restrito a `localhost`/`127.0.0.1` (regex), carrega `dotenv/config` e escuta em `4001`.
+- `HealthResolver` expõe `Query { health }` com `status` (`ok` | `degraded`), `dependencies` (`rabbitmq`, `postgres`), `uptimeSeconds`, `checkedAt` e `dlqDepth` (profundidade da fila `tap-eda.dlq`, ou `null` se indisponível).
+- `main.ts` configura CORS, carrega `dotenv/config` e escuta na porta do serviço (`PORT`).

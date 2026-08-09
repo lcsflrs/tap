@@ -1,7 +1,7 @@
-import { Cents } from '../@shared/cents';
-import { Id } from '../@shared/id';
-import { ToJSON } from '../@shared/to-json';
-import { ValueObject } from '../@shared/value-object';
+import { Cents } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
+import { ToJSON } from '@tap/kernel/domain';
+import { ValueObject } from '@tap/kernel/domain';
 
 export class OrderItem implements ValueObject {
   constructor(

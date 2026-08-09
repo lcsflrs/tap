@@ -1,4 +1,4 @@
-import { DomainEvent } from './domain-event';
+import { DomainEvent } from '@tap/kernel/domain';
 import type { OrderCompletedPayload } from './order-completed.payload';
 import { ORDER_COMPLETED_ROUTING_KEY } from './routing-keys';
 

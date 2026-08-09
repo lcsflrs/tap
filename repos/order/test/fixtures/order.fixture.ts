@@ -1,6 +1,4 @@
-import { Cents } from '../../src/domain/@shared/cents';
-import { Id } from '../../src/domain/@shared/id';
-import { DomainEvent } from '../../src/domain/events/domain-event';
+import { Cents, DomainEvent, Id } from '@tap/kernel/domain';
 import { OrderItem } from '../../src/domain/model/order-item.entity';
 import { OrderSagaStep } from '../../src/domain/model/order-saga-step.enum';
 import { Order } from '../../src/domain/model/order.aggregate';
@@ -10,7 +8,9 @@ export const FIXTURE_CUSTOMER_ID = '1001';
 export const FIXTURE_SHOP_ID = '2001';
 export const FIXTURE_CORRELATION_ID = 'corr-1';
 
-export function makeOrderItems(orderId: Id = new Id(FIXTURE_ORDER_ID)): OrderItem[] {
+export function makeOrderItems(
+  orderId: Id = new Id(FIXTURE_ORDER_ID),
+): OrderItem[] {
   return [
     OrderItem.create(
       orderId,
@@ -48,10 +48,7 @@ export function createTestOrder(installments = 1): Order {
  * Avança o pedido até o passo indicado (via API da saga — F1.6).
  * Limpa eventos pendentes entre transições para isolar o próximo assert.
  */
-export function advanceOrderToStep(
-  order: Order,
-  target: OrderSagaStep,
-): void {
+export function advanceOrderToStep(order: Order, target: OrderSagaStep): void {
   const steps: Record<OrderSagaStep, () => void> = {
     [OrderSagaStep.AWAITING_RESERVE]: () => {},
     [OrderSagaStep.AWAITING_INVENTORY_RESULT]: () => {

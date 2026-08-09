@@ -8,12 +8,36 @@
 }
 
 .catalog-card {
-  transition:
-    transform 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    opacity 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  margin-inline: calc(var(--carousel-max-gap, 20px) / 2);
+  transition: none;
 }
 
-.catalog-scroller--dragging .catalog-card,
+.catalog-card-text--flag {
+  transform-origin: top right;
+}
+
+[data-carousel-visual] {
+  --carousel-scale: 1;
+  --carousel-max-gap: 20px;
+  transform-origin: top center;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.catalog-card-text {
+  transform: scale(calc(1 / var(--carousel-scale, 1)));
+  transform-origin: center top;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.catalog-card-minus {
+  transform: translate(-50%, 50%) scale(calc(1 / var(--carousel-scale, 1)));
+  transform-origin: center center;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.catalog-scroller--dragging [data-carousel-visual],
+.catalog-scroller--dragging .catalog-card-text,
+.catalog-scroller--dragging .catalog-card-minus,
 .catalog-scroller--dragging ~ .catalog-dots .catalog-dot {
   transition: none;
 }
@@ -32,6 +56,6 @@
   opacity: 0.35;
   transform: scale(0.7);
   transition:
-    transform 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    opacity 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    transform 180ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 180ms cubic-bezier(0.32, 0.72, 0, 1);
 }

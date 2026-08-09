@@ -1,7 +1,7 @@
-import { AggregateRoot } from '../@shared/aggregate-root';
-import { Id } from '../@shared/id';
-import { ToJSON } from '../@shared/to-json';
-import { DomainEvent } from '../events/domain-event';
+import { AggregateRoot } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
+import { ToJSON } from '@tap/kernel/domain';
+import { DomainEvent } from '@tap/kernel/domain';
 import { InventoryConfirmedEvent } from '../events/inventory-confirmed.event';
 import { InventoryFailedEvent } from '../events/inventory-failed.event';
 import { InventoryReleasedEvent } from '../events/inventory-released.event';

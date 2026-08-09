@@ -1,6 +1,6 @@
 import { Args, Query, Resolver } from '@nestjs/graphql';
 import { EventLogEntry } from '../../application/event-log/dto/event-log-entry.model';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaClient } from '../../../generated/prisma/client';
 
 type PublishedEnvelope = {
   eventId?: string;
@@ -16,7 +16,7 @@ type PublishedEnvelope = {
 
 @Resolver()
 export class EventTimelineResolver {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaClient) {}
 
   @Query(() => [EventLogEntry], {
     description:
@@ -25,7 +25,7 @@ export class EventTimelineResolver {
   async eventTimeline(
     @Args('correlationId') correlationId: string,
   ): Promise<EventLogEntry[]> {
-    const rows = await this.prisma.client.messageOutbox.findMany({
+    const rows = await this.prisma.messageOutbox.findMany({
       where: { correlationId },
       orderBy: { createdAt: 'asc' },
     });

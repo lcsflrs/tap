@@ -19,7 +19,7 @@ export function ProductCarousel({ items }: ProductCarouselProps) {
     <div>
       <div
         ref={scrollerRef}
-        className="catalog-scroller flex items-center gap-6 overflow-x-auto snap-x snap-mandatory scroll-pl-4 scroll-pr-4 pt-6 pb-12 pl-4 pr-4"
+        className="catalog-scroller flex items-start overflow-x-auto snap-x snap-mandatory scroll-pl-4 scroll-pr-4 pt-6 pb-12 pl-4 pr-4"
       >
         {items.map((item, index) => (
           <ProductCard key={`${item.id}-${index}`} item={item} />

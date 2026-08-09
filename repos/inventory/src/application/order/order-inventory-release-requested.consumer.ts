@@ -1,19 +1,18 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import type { SagaCommandPayload } from 'src/domain/events/saga-command.payload';
 import { ORDER_INVENTORY_RELEASE_REQUESTED_ROUTING_KEY } from 'src/domain/events/routing-keys';
-import { RabbitmqService } from 'src/infrastructure/rabbitmq/rabbitmq.service';
-import { parseDomainEventEnvelope } from '../@shared/domain-event.envelope';
+import {
+  PoisonMessageError,
+  RabbitmqService,
+} from '@tap/kernel/infrastructure';
+import { parseDomainEventEnvelope } from '@tap/kernel/application';
 import { ReleaseInventoryCommand } from '../inventory/commands/release-inventory.handler';
 
 const QUEUE = 'inventory.order.inventory-release-requested';
 
 @Injectable()
 export class OrderInventoryReleaseRequestedConsumer implements OnModuleInit {
-  private readonly logger = new Logger(
-    OrderInventoryReleaseRequestedConsumer.name,
-  );
-
   constructor(
     private readonly rabbitmq: RabbitmqService,
     private readonly commandBus: CommandBus,
@@ -29,10 +28,9 @@ export class OrderInventoryReleaseRequestedConsumer implements OnModuleInit {
           !envelope ||
           envelope.eventType !== ORDER_INVENTORY_RELEASE_REQUESTED_ROUTING_KEY
         ) {
-          this.logger.warn(
-            'Invalid order.inventory-release-requested envelope; dropping',
+          throw new PoisonMessageError(
+            'Invalid order.inventory-release-requested envelope',
           );
-          return;
         }
         await this.commandBus.execute(
           new ReleaseInventoryCommand(

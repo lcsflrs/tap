@@ -1,4 +1,15 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "paths": {
+      "@tap/contracts/order/v1": ["../contracts/dist/order/v1/index"],
+      "@tap/contracts/proto-path": ["../contracts/dist/proto-path"],
+      "@tap/kernel/domain": ["../kernel/dist/domain/index"],
+      "@tap/kernel/application": ["../kernel/dist/application/index"],
+      "@tap/kernel/infrastructure": ["../kernel/dist/infrastructure/index"]
+    }
+  },
   "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]
 }

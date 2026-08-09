@@ -1,4 +1,4 @@
-import { ProcessedInboundEventRepository } from 'src/domain/processed-inbound/processed-inbound-event.repository';
+import { ProcessedInboundEventRepository } from '@tap/kernel/domain';
 import { SagaStepResult } from './saga-step-result';
 
 /** Retorna resultado vazio se o `eventId` inbound já foi processado (at-least-once). */

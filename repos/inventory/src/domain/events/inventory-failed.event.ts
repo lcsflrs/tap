@@ -1,5 +1,5 @@
-import { Id } from '../@shared/id';
-import { DomainEvent } from './domain-event';
+import { Id } from '@tap/kernel/domain';
+import { DomainEvent } from '@tap/kernel/domain';
 import { InventoryFailedPayload } from './inventory-failed.payload';
 import { INVENTORY_FAILED_ROUTING_KEY } from './routing-keys';
 

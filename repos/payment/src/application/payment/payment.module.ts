@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
-import { ProcessedInboundEventRepository } from 'src/domain/processed-inbound/processed-inbound-event.repository';
+import { ProcessedInboundEventRepository } from '@tap/kernel/domain';
 import { InfrastructureModule } from 'src/infrastructure/infrastructure.module';
-import { PrismaProcessedInboundEventRepository } from 'src/infrastructure/processed-inbound/prisma-processed-inbound-event.repository';
-import { DomainEventPublisher } from '../@shared/domain-event.publisher';
+import { PrismaProcessedInboundEventRepository } from '@tap/kernel/infrastructure';
+import { DomainEventPublisher } from '@tap/kernel/application';
 import { OrderPaymentRequestedConsumer } from '../order/order-payment-requested.consumer';
 import { ApprovePaymentHandler } from './commands/approve-payment.handler';
 

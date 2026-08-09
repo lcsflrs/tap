@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
-import { Cents } from 'src/domain/@shared/cents';
-import { Id } from 'src/domain/@shared/id';
+import { Cents } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
 import { Order } from 'src/domain/model/order.aggregate';
 import { OrderItem } from 'src/domain/model/order-item.entity';
 import { CreateOrderInput } from '../dto/create-order.input';

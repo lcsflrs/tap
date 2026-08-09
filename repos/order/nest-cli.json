@@ -4,6 +4,13 @@
   "sourceRoot": "src",
   "entryFile": "@core/main",
   "compilerOptions": {
-    "deleteOutDir": true
+    "deleteOutDir": true,
+    "assets": [
+      {
+        "include": "../../contracts/proto/**/*.proto",
+        "outDir": "dist",
+        "watchAssets": true
+      }
+    ]
   }
 }

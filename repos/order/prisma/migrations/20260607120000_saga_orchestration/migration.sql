@@ -69,6 +69,37 @@ BEGIN
   END IF;
 END $$;
 
+-- Fresh installs may have Order without `status` when schema rename was skipped.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'orders' AND table_name = 'Order' AND column_name = 'status'
+  ) THEN
+    IF EXISTS (
+      SELECT 1 FROM pg_type t
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE n.nspname = 'orders' AND t.typname = 'OrderStatus'
+    ) THEN
+      DROP TYPE orders."OrderStatus";
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM pg_type t
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE n.nspname = 'orders' AND t.typname = 'OrderStatus_new'
+    ) THEN
+      ALTER TYPE orders."OrderStatus_new" RENAME TO "OrderStatus";
+    ELSE
+      CREATE TYPE orders."OrderStatus" AS ENUM ('PROCESSING', 'COMPLETED', 'FAILED');
+    END IF;
+
+    ALTER TABLE orders."Order"
+      ADD COLUMN "status" orders."OrderStatus"
+        NOT NULL DEFAULT 'PROCESSING'::orders."OrderStatus";
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS orders."ProcessedInboundEvent" (
   "eventId"     TEXT NOT NULL,
   "eventType"   TEXT NOT NULL,
@@ -78,3 +109,19 @@ CREATE TABLE IF NOT EXISTS orders."ProcessedInboundEvent" (
 
 CREATE INDEX IF NOT EXISTS "ProcessedInboundEvent_processedAt_idx"
   ON orders."ProcessedInboundEvent"("processedAt");
+
+-- Repair fresh installs where Prisma pre-creates schema `orders` (multi-schema) and blocks
+-- rename from `order` → `orders`, leaving MessageOutbox without `status` in `orders`.
+DO $$ BEGIN
+  CREATE TYPE orders."OutboxStatus" AS ENUM ('PENDING', 'PUBLISHED', 'FAILED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TABLE orders."MessageOutbox"
+  ADD COLUMN IF NOT EXISTS "status" orders."OutboxStatus"
+    NOT NULL DEFAULT 'PENDING'::orders."OutboxStatus";
+
+CREATE INDEX IF NOT EXISTS "MessageOutbox_status_createdAt_idx"
+  ON orders."MessageOutbox"("status", "createdAt");
+
+DROP TABLE IF EXISTS orders."EventLog" CASCADE;

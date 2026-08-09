@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { parseDomainEventEnvelope } from '../@shared/domain-event.envelope';
-import { RabbitmqService } from '../../infrastructure/rabbitmq/rabbitmq.service';
+import { parseDomainEventEnvelope } from '@tap/kernel/application';
+import { RabbitmqService } from '@tap/kernel/infrastructure';
 import { DomainEventModel } from './dto/domain-event.model';
 import { EventStreamService } from './event-stream.service';
 
@@ -61,7 +61,9 @@ export class DomainEventConsumer implements OnModuleInit {
       },
       // RabbitMQ 4+ não permite filas transient + non-exclusive; exclusive
       // garante auto-remoção ao desconectar (live fan-out por instância).
-      { exclusive: true, autoDelete: true, durable: false },
+      // retryPolicy: false — fila efêmera de fan-out ao vivo; re-tentar não
+      // tem valor (o cliente já se desconectou) e a fila não tem DLX.
+      { exclusive: true, autoDelete: true, durable: false, retryPolicy: false },
     );
     this.logger.log(`Listening to "#" on queue "${this.queueName}"`);
   }

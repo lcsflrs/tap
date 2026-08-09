@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { IQuery, IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { Id } from 'src/domain/@shared/id';
+import { Id } from '@tap/kernel/domain';
 import { OrderRepository } from 'src/domain/repositories/order.repository';
 import { OrderModel } from '../dto/order.model';
 
@@ -9,7 +9,10 @@ export class OrderByIdQuery implements IQuery {
 }
 
 @QueryHandler(OrderByIdQuery)
-export class OrderByIdHandler implements IQueryHandler<OrderByIdQuery, OrderModel> {
+export class OrderByIdHandler implements IQueryHandler<
+  OrderByIdQuery,
+  OrderModel
+> {
   constructor(private readonly orderRepository: OrderRepository) {}
 
   async execute(query: OrderByIdQuery): Promise<OrderModel> {

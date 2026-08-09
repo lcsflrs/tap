@@ -19,6 +19,7 @@ export type RemoteHealthResponse = {
   }>;
   uptimeSeconds: number;
   checkedAt: string;
+  dlqDepth: number | null;
 };
 
 /**
@@ -48,10 +49,15 @@ export class ServicesHealthService {
       uptimeSeconds: null,
       lastCheckedAt: new Date(),
       lastError: 'no poll yet',
+      dlqDepth: null,
     });
   }
 
-  recordSuccess(service: string, url: string, remote: RemoteHealthResponse): void {
+  recordSuccess(
+    service: string,
+    url: string,
+    remote: RemoteHealthResponse,
+  ): void {
     const next: ServiceHealthModel = {
       service,
       url,
@@ -65,6 +71,7 @@ export class ServicesHealthService {
       uptimeSeconds: remote.uptimeSeconds,
       lastCheckedAt: new Date(),
       lastError: null,
+      dlqDepth: remote.dlqDepth,
     };
     this.commit(next);
   }
@@ -81,6 +88,7 @@ export class ServicesHealthService {
       uptimeSeconds: null,
       lastCheckedAt: new Date(),
       lastError: message,
+      dlqDepth: null,
     };
     this.commit(next);
   }
@@ -90,7 +98,11 @@ export class ServicesHealthService {
    * precisa de HTTP. O poller chama esse método no mesmo intervalo para
    * manter `lastCheckedAt` em movimento e o card do realtime sempre vivo.
    */
-  recordSelf(service: string, url: string, snapshot: RemoteHealthResponse): void {
+  recordSelf(
+    service: string,
+    url: string,
+    snapshot: RemoteHealthResponse,
+  ): void {
     this.recordSuccess(service, url, snapshot);
   }
 
@@ -100,7 +112,9 @@ export class ServicesHealthService {
     );
   }
 
-  asyncIterator(): AsyncIterableIterator<{ servicesHealth: ServiceHealthModel }> {
+  asyncIterator(): AsyncIterableIterator<{
+    servicesHealth: ServiceHealthModel;
+  }> {
     return this.pubsub.asyncIterableIterator<{
       servicesHealth: ServiceHealthModel;
     }>(SERVICES_HEALTH_TRIGGER);

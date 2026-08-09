@@ -1,60 +1,19 @@
+import { QueryBus } from '@nestjs/cqrs';
 import { Args, Query, Resolver } from '@nestjs/graphql';
+import { EventTimelineQuery } from 'src/application/event-log/queries/event-timeline.handler';
 import { EventLogEntry } from '../../application/event-log/dto/event-log-entry.model';
-import { PrismaService } from '../prisma/prisma.service';
-
-type PublishedEnvelope = {
-  eventId?: string;
-  eventType?: string;
-  eventVersion?: number;
-  producer?: string;
-  correlationId?: string;
-  causationId?: string | null;
-  occurredAt?: string;
-  payload?: Record<string, unknown>;
-  metadata?: Record<string, unknown>;
-};
 
 @Resolver()
 export class EventTimelineResolver {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly queryBus: QueryBus) {}
 
   @Query(() => [EventLogEntry], {
     description:
       'Lista eventos do fluxo em ordem cronológica a partir do outbox (correlationId)',
   })
-  async eventTimeline(
+  eventTimeline(
     @Args('correlationId') correlationId: string,
   ): Promise<EventLogEntry[]> {
-    const rows = await this.prisma.client.messageOutbox.findMany({
-      where: { correlationId },
-      orderBy: { createdAt: 'asc' },
-    });
-
-    return rows.map((row) => {
-      const envelope = row.envelope as PublishedEnvelope;
-      const payload = envelope.payload ?? {};
-      const payloadOrderId =
-        typeof payload['orderId'] === 'string'
-          ? (payload['orderId'] as string)
-          : null;
-      const occurredAt = envelope.occurredAt
-        ? new Date(envelope.occurredAt)
-        : row.createdAt;
-
-      return {
-        eventId: envelope.eventId ?? row.id,
-        eventType: envelope.eventType ?? row.routingKey,
-        eventVersion: envelope.eventVersion ?? 1,
-        producer: envelope.producer ?? 'unknown',
-        correlationId: row.correlationId,
-        causationId: row.causationId ?? envelope.causationId ?? null,
-        occurredAt,
-        payloadJson: JSON.stringify(payload),
-        metadataJson: envelope.metadata
-          ? JSON.stringify(envelope.metadata)
-          : null,
-        orderId: payloadOrderId,
-      };
-    });
+    return this.queryBus.execute(new EventTimelineQuery(correlationId));
   }
 }

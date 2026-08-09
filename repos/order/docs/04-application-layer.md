@@ -17,7 +17,7 @@ Arquivo canônico: `application/<contexto>/commands/<acao>-<entidade>.handler.ts
 import { Transactional } from '@nestjs-cls/transactional';
 import { CommandHandler, ICommand, ICommandHandler } from '@nestjs/cqrs';
 
-const PRODUCER = 'api-gateway';
+const PRODUCER = 'order-service';
 
 export interface CreateXResult { id: string; correlationId: string; /* ... */ }
 
@@ -49,7 +49,7 @@ export class CreateXHandler implements ICommandHandler<CreateXCommand, CreateXRe
 
 1. **Sempre `@Transactional()`.** Sem exceção. Event store + outbox + repositório precisam da mesma tx.
 2. **Dependências via construtor** — nunca usar `@Inject(TOKEN)` com string. Injete a classe `abstract` (`OrderRepository`, `DomainEventPublisher`).
-3. **`PRODUCER = 'api-gateway'`** como constante no topo do arquivo. É o identificador do serviço no envelope.
+3. **`PRODUCER = '<serviço>-service'`** como constante no topo do arquivo (`'order-service'`, `'payment-service'`, `'inventory-service'`). É o identificador do serviço no envelope.
 4. **Não publicar eventos manualmente.** Sempre `domainEventPublisher.publishFrom(aggregate, { producer })`.
 5. **Retorno inclui `correlationId`.** É parte do contrato — o cliente usa para consultar `eventTimeline`.
 6. **Validações de input** ficam na factory (retornam `BadRequestException`). Invariantes de domínio ficam no agregado (retornam `Error` e a factory converte).
@@ -66,7 +66,7 @@ export class CreateXHandler implements ICommandHandler<CreateXCommand, CreateXRe
 
 Exemplo:
 
-```30:54:repos/api-gateway/src/application/order/factories/create-order.factory.ts
+```30:54:repos/order/src/application/order/factories/create-order.factory.ts
 /** Monta o agregado `Order` a partir do input GraphQL (id do pedido = UUID novo). */
 export function buildOrderFromCreateInput(input: CreateOrderInput): Order {
   validateCreateOrderInput(input);
@@ -99,7 +99,7 @@ export function buildOrderFromCreateInput(input: CreateOrderInput): Order {
 
 - `@InputType()` com campos `@Field(...)` tipados (`Int`, `Float`, `ID`, etc.). Arquivos `*.input.ts`.
 - `@ObjectType()` para respostas. Arquivos `*.model.ts`.
-- `registerEnumType(EnumPrisma, { name: 'OrderStatus' })` quando um enum do Prisma é exposto via GraphQL — feito **uma única vez** no arquivo `*.model.ts` onde o enum é usado primeiro (ver `created-order.model.ts`).
+- `registerEnumType(EnumPrisma, { name: 'OrderStatus' })` quando um enum do Prisma é exposto via GraphQL — feito **uma única vez** no arquivo `*.model.ts` onde o enum é usado primeiro (ver `application/order/dto/order.model.ts`).
 - O campo `correlationId` (quando aplicável) deve ter `description` explícita.
 
 ## `DomainEventPublisher` (`application/@shared/`)
@@ -115,7 +115,7 @@ publish(events: DomainEvent[], context: PublishContext): Promise<PublishResult>
 
 Interface mínima aceita:
 
-```15:19:repos/api-gateway/src/application/@shared/domain-event.publisher.ts
+```15:19:repos/kernel/src/application/@shared/domain-event.publisher.ts
 export interface DomainEventSource {
   pullDomainEvents(): DomainEvent[];
 }
@@ -136,7 +136,7 @@ Para cada evento pendente, o publisher:
 
 ## Envelope de integração (`application/@shared/domain-event.envelope.ts`)
 
-```14:27:repos/api-gateway/src/application/@shared/domain-event.envelope.ts
+```14:27:repos/kernel/src/application/@shared/domain-event.envelope.ts
 /**
  * Envelope de integração gravado no outbox e publicado na fila.
  *
@@ -166,7 +166,7 @@ Metadados padrão: `{ environment: NODE_ENV ?? 'development' }`. `traceId` é op
 - `imports`: sempre `CqrsModule` + `InfrastructureModule` (para ter acesso a `OrderRepository`, `DomainEventStore`, `Outbox`).
 - `exports`: o(s) handler(s) se outro módulo precisa dispará-los direto.
 
-```1:12:repos/api-gateway/src/application/order/order.module.ts
+```1:12:repos/order/src/application/order/order.module.ts
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { InfrastructureModule } from '../../infrastructure/infrastructure.module';

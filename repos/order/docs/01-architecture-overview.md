@@ -2,15 +2,16 @@
 
 ## Contexto
 
-`api-gateway` é o serviço de entrada (ponto de escrita) do sistema `tap-eda`. Ele:
+`order` é o write-model de entrada e o **orquestrador da saga** do sistema `tap-eda`. Ele:
 
-1. Recebe comandos via GraphQL (mutation `createOrder`).
+1. Recebe comandos via gRPC (do `api-gateway`, que é BFF puro) e via GraphQL (`:4002`, para debug e health poll).
 2. Persiste agregados em PostgreSQL.
 3. Grava eventos de domínio em um **event store** append-only.
 4. Enfileira envelopes de integração na **outbox transacional**.
 5. Um worker despacha a outbox para o RabbitMQ (exchange topic `tap-eda.events`) de forma assíncrona.
+6. Consome os fatos emitidos por `payment` e `inventory` e avança (ou compensa) a saga.
 
-Outros serviços (`payment`, `inventory`, `notification`, `realtime`) consomem esses eventos.
+Os passos 2–5 são idênticos em `payment` e `inventory`; só o passo 6 é exclusivo do orquestrador. O `realtime` consome os eventos para fan-out, sem persistir nada.
 
 ## Estilos arquiteturais combinados
 
@@ -26,7 +27,7 @@ Outros serviços (`payment`, `inventory`, `notification`, `realtime`) consomem e
 ## Diagrama lógico
 
 ```
-┌────────────────── api-gateway ──────────────────┐
+┌──────────────────── order ──────────────────────┐
 │                                                  │
 │  [GraphQL Resolver]  (infrastructure/entrypoint) │
 │           │                                      │

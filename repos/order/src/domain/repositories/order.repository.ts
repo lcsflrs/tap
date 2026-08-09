@@ -1,4 +1,4 @@
-import { Id } from '../@shared/id';
+import { Id } from '@tap/kernel/domain';
 import { Order } from '../model/order.aggregate';
 
 export abstract class OrderRepository {

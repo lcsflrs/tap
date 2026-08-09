@@ -7,12 +7,12 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { APP_FILTER } from '@nestjs/core';
 import { ClsModule } from 'nestjs-cls';
 import { join } from 'path';
-import { PrismaModule } from 'src/infrastructure/prisma/prisma.module';
+import { AllExceptionsFilter } from '@tap/kernel/infrastructure';
 import { PrismaClient } from '../../generated/prisma/client';
 import { ApplicationModule } from '../application/application.module';
-import { AllExceptionsFilter } from '../infrastructure/filters/all-exceptions.filter';
 import { EntrypointModule } from '../infrastructure/entrypoint/entrypoint.module';
 import { InfrastructureModule } from '../infrastructure/infrastructure.module';
+import { InventoryPrismaModule } from '../infrastructure/prisma/prisma-kernel.module';
 import { HealthResolver } from './health.resolver';
 
 @Module({
@@ -25,7 +25,7 @@ import { HealthResolver } from './health.resolver';
     ClsModule.forRoot({
       plugins: [
         new ClsPluginTransactional({
-          imports: [PrismaModule],
+          imports: [InventoryPrismaModule],
           adapter: new TransactionalAdapterPrisma({
             prismaInjectionToken: PrismaClient,
             sqlFlavor: 'postgresql',

@@ -1,4 +1,5 @@
-import { Id } from '../@shared/id';
+import { describe, it, expect } from 'bun:test';
+import { Id } from '@tap/kernel/domain';
 import { INVENTORY_CONFIRMED_ROUTING_KEY } from '../events/routing-keys';
 import { InventoryReservationItem } from './inventory-reservation-item.entity';
 import { InventoryReservationStatus } from './inventory-reservation-status.enum';

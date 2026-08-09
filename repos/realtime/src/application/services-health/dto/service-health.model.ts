@@ -47,4 +47,11 @@ export class ServiceHealthModel {
     description: 'Mensagem do último erro de poll (se houver)',
   })
   lastError: string | null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Profundidade da DLQ terminal reportada pelo serviço. Null quando inacessível ou sem broker (ex.: api-gateway).',
+  })
+  dlqDepth: number | null;
 }

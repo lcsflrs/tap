@@ -1,0 +1,2 @@
+*.sh text eol=lf
+repos/contracts/src/generated/** linguist-generated=true

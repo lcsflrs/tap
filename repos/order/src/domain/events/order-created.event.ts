@@ -1,8 +1,8 @@
-import { Cents } from '../@shared/cents';
-import { Id } from '../@shared/id';
+import { Cents } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
 import { OrderItem } from '../model/order-item.entity';
 import { OrderStatus } from '../model/order-status.enum';
-import { DomainEvent } from './domain-event';
+import { DomainEvent } from '@tap/kernel/domain';
 import {
   OrderCreatedItemPayload,
   OrderCreatedPayload,

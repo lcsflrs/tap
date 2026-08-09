@@ -4,7 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { RabbitmqService } from '../../infrastructure/rabbitmq/rabbitmq.service';
+import { RabbitmqService } from '@tap/kernel/infrastructure';
 import {
   RemoteHealthResponse,
   ServicesHealthService,
@@ -17,6 +17,7 @@ const HEALTH_QUERY = `query Health {
     dependencies { name status details }
     uptimeSeconds
     checkedAt
+    dlqDepth
   }
 }`;
 
@@ -61,7 +62,7 @@ export class HealthPollerService implements OnModuleInit, OnModuleDestroy {
     for (const t of targets) {
       const tick = (): void => {
         if (t.service === SELF_SERVICE_NAME) {
-          this.pollSelf(t);
+          void this.pollSelf(t);
         } else {
           void this.pollRemote(t);
         }
@@ -106,7 +107,7 @@ export class HealthPollerService implements OnModuleInit, OnModuleDestroy {
     ];
   }
 
-  private pollSelf(t: Target): void {
+  private async pollSelf(t: Target): Promise<void> {
     const rabbitUp = this.rabbit.isConnected();
     const snapshot: RemoteHealthResponse = {
       service: SELF_SERVICE_NAME,
@@ -120,6 +121,7 @@ export class HealthPollerService implements OnModuleInit, OnModuleDestroy {
       ],
       uptimeSeconds: Math.floor(process.uptime()),
       checkedAt: new Date().toISOString(),
+      dlqDepth: await this.rabbit.dlqDepth(),
     };
     this.state.recordSelf(t.service, t.url, snapshot);
   }

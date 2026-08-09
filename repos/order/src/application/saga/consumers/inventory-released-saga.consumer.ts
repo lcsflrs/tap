@@ -1,17 +1,18 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import type { InventoryReleasedPayload } from 'src/domain/events/inventory-released.payload';
 import { INVENTORY_RELEASED_ROUTING_KEY } from 'src/domain/events/routing-keys';
-import { RabbitmqService } from 'src/infrastructure/rabbitmq/rabbitmq.service';
-import { parseDomainEventEnvelope } from '../../@shared/domain-event.envelope';
+import {
+  PoisonMessageError,
+  RabbitmqService,
+} from '@tap/kernel/infrastructure';
+import { parseDomainEventEnvelope } from '@tap/kernel/application';
 import { MarkOrderFailedCommand } from '../commands/mark-order-failed.handler';
 
 const QUEUE = 'order.saga.inventory.released';
 
 @Injectable()
 export class InventoryReleasedSagaConsumer implements OnModuleInit {
-  private readonly logger = new Logger(InventoryReleasedSagaConsumer.name);
-
   constructor(
     private readonly rabbitmq: RabbitmqService,
     private readonly commandBus: CommandBus,
@@ -22,10 +23,13 @@ export class InventoryReleasedSagaConsumer implements OnModuleInit {
       QUEUE,
       [INVENTORY_RELEASED_ROUTING_KEY],
       async (msg) => {
-        const envelope = parseDomainEventEnvelope<InventoryReleasedPayload>(msg);
-        if (!envelope || envelope.eventType !== INVENTORY_RELEASED_ROUTING_KEY) {
-          this.logger.warn('Invalid inventory.released envelope; dropping');
-          return;
+        const envelope =
+          parseDomainEventEnvelope<InventoryReleasedPayload>(msg);
+        if (
+          !envelope ||
+          envelope.eventType !== INVENTORY_RELEASED_ROUTING_KEY
+        ) {
+          throw new PoisonMessageError('Invalid inventory.released envelope');
         }
         await this.commandBus.execute(
           new MarkOrderFailedCommand(

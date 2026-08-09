@@ -15,19 +15,23 @@ seu comportamento em tempo real para um frontend React.
 
 ```mermaid
 flowchart LR
-  subgraph sync["Comunicação síncrona (GraphQL/HTTP)"]
+  subgraph sync["Comunicação síncrona"]
     WC[webclient]
-    AG[api-gateway :4001]
-    OR[order :4002]
+    AG[api-gateway :4001 GraphQL]
+    ORgrpc[order gRPC :50052]
+    ORhttp[order GraphQL :4002]
+    RT[realtime :4005]
     WC --> AG
-    AG --> OR
-    WC --> RT[realtime :4005]
+    AG -->|gRPC| ORgrpc
+    ORgrpc -.->|mesmo processo| ORhttp
+    RT -->|health poll GraphQL| ORhttp
+    WC --> RT
   end
 
   subgraph async["Comunicação assíncrona (RabbitMQ)"]
   EX((tap-eda.events))
-  OR --> EX
-  EX --> OR
+  ORhttp --> EX
+  EX --> ORhttp
   EX --> PY[payment :4003]
   EX --> IV[inventory :4004]
   EX --> RT
@@ -40,8 +44,11 @@ flowchart LR
 
 | Plano | Protocolo | Uso |
 |-------|-----------|-----|
-| **Commands / queries** | GraphQL over HTTP | Criar pedido, consultar pedido |
+| **Commands / queries (BFF)** | GraphQL no api-gateway → gRPC no order (`:50052`) | `createOrder`, `orderById`, `eventTimeline` |
+| **Health / dev no order** | GraphQL HTTP `:4002` | Health poll do `realtime`; Playground local |
 | **Eventos de domínio** | RabbitMQ topic exchange | Saga, integração entre bounded contexts, monitor em tempo real |
+
+Contratos gRPC versionados em [`repos/contracts/proto/`](../repos/contracts/proto/).
 
 O `api-gateway` e o `realtime` **não publicam** eventos de negócio. Apenas
 `order`, `payment` e `inventory` escrevem no broker (via Transactional Outbox).
@@ -53,8 +60,8 @@ O `api-gateway` e o `realtime` **não publicam** eventos de negócio. Apenas
 | Serviço | Porta | Schema PG | Papel | Padrão arquitetural |
 |---------|-------|-----------|-------|---------------------|
 | **webclient** | 5173 (Vite) | — | UI React. Cadastro de pedidos + monitor de eventos em tempo real | SPA |
-| **api-gateway** | 4001 | — | BFF puro. Delega `createOrder` e `orderById` ao `order` via `graphql-request`. Sem DB, sem broker | BFF |
-| **order** | 4002 | `orders` | **Orquestrador da saga.** Cria pedidos, emite comandos `order.*-requested` e reage a fatos dos participantes | DDD + CQRS + Outbox |
+| **api-gateway** | 4001 | — | BFF GraphQL. Delega `createOrder`, `orderById` e `eventTimeline` ao `order` via gRPC (`ORDER_GRPC_URL`). Sem DB, sem broker | BFF |
+| **order** | 4002 (+ gRPC 50052) | `orders` | **Orquestrador da saga.** Cria pedidos, emite comandos `order.*-requested` e reage a fatos dos participantes. Expõe gRPC para o BFF e GraphQL para health/dev | DDD + CQRS + Outbox |
 | **payment** | 4003 | `payment` | Consome `order.payment-requested`, simula pagamento (~80% aprovação), emite `payment.approved` / `payment.failed` | DDD + CQRS + Outbox |
 | **inventory** | 4004 | `inventory` | Consome `order.inventory-*-requested`, simula reserva/confirmação/liberação de estoque (~85% sucesso na reserva) | DDD + CQRS + Outbox |
 | **realtime** | 4005 | — | Fan-out read-only. Consome **todos** os eventos (`#`) e expõe via GraphQL Subscription `domainEvents`. Também faz health poll dos demais serviços | PubSub + WS |
@@ -339,8 +346,10 @@ repos/realtime/src/infrastructure/entrypoint/
 
 ```
 repos/api-gateway/src/infrastructure/
-  clients/order.client.ts     ← graphql-request → order:4002
-  entrypoint/order.resolver.ts  ← createOrder, orderById (delegação pura)
+  grpc/grpc-clients.module.ts  ← client gRPC (ORDER_GRPC_URL, :50052)
+  clients/order.client.ts      ← delega createOrder, orderById, eventTimeline via gRPC
+  entrypoint/order.resolver.ts ← delegação pura ao OrderClient
+repos/contracts/proto/order/v1/order.proto  ← contrato tap.order.v1
 ```
 
 ### Frontend (`webclient`)

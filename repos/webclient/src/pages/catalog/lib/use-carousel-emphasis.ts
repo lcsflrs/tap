@@ -1,7 +1,8 @@
 import { useEffect, type RefObject } from "react";
 import {
+  gapForScale,
+  MAX_GAP,
   opacityForDot,
-  opacityForScale,
   scaleForDot,
   scaleForProgress,
 } from "./carousel-scale";
@@ -37,10 +38,18 @@ export function useCarouselEmphasis(
       const dotEls = Array.from(dots.children) as HTMLElement[];
 
       cards.forEach((card, index) => {
+        const visual = card.querySelector<HTMLElement>("[data-carousel-visual]");
+        if (!visual) return;
+
         const progress = (card.offsetLeft - anchor) / stride;
         const scale = scaleForProgress(progress);
-        card.style.transform = `scale(${scale})`;
-        card.style.opacity = String(opacityForScale(scale));
+        const gap = gapForScale(scale);
+        const compress = (MAX_GAP - gap) / 2;
+        const translateX =
+          progress === 0 ? 0 : compress * (progress > 0 ? -1 : 1);
+
+        visual.style.setProperty("--carousel-scale", String(scale));
+        visual.style.transform = `scale(${scale}) translateX(${translateX}px)`;
 
         const dot = dotEls[index];
         if (!dot) return;

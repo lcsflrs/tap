@@ -1,17 +1,18 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import type { InventoryConfirmedPayload } from 'src/domain/events/inventory-confirmed.payload';
 import { INVENTORY_CONFIRMED_ROUTING_KEY } from 'src/domain/events/routing-keys';
-import { RabbitmqService } from 'src/infrastructure/rabbitmq/rabbitmq.service';
-import { parseDomainEventEnvelope } from '../../@shared/domain-event.envelope';
+import {
+  PoisonMessageError,
+  RabbitmqService,
+} from '@tap/kernel/infrastructure';
+import { parseDomainEventEnvelope } from '@tap/kernel/application';
 import { CompleteOrderCommand } from '../commands/complete-order.handler';
 
 const QUEUE = 'order.saga.inventory.confirmed';
 
 @Injectable()
 export class InventoryConfirmedSagaConsumer implements OnModuleInit {
-  private readonly logger = new Logger(InventoryConfirmedSagaConsumer.name);
-
   constructor(
     private readonly rabbitmq: RabbitmqService,
     private readonly commandBus: CommandBus,
@@ -28,8 +29,7 @@ export class InventoryConfirmedSagaConsumer implements OnModuleInit {
           !envelope ||
           envelope.eventType !== INVENTORY_CONFIRMED_ROUTING_KEY
         ) {
-          this.logger.warn('Invalid inventory.confirmed envelope; dropping');
-          return;
+          throw new PoisonMessageError('Invalid inventory.confirmed envelope');
         }
         await this.commandBus.execute(
           new CompleteOrderCommand(

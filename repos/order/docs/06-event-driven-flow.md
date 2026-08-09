@@ -43,7 +43,7 @@ mutation {
 
 ## Passo 5 — Publisher drena eventos e os processa um a um
 
-`domainEventPublisher.publishFrom(order, { producer: 'api-gateway' })`:
+`domainEventPublisher.publishFrom(order, { producer: 'order-service' })`:
 
 1. `order.pullDomainEvents()` copia e esvazia (`commit()`) a fila interna.
 2. Gera `correlationId` novo (já que `context.correlationId` foi omitido).
@@ -71,11 +71,22 @@ Controle volta ao handler. Retorna `{ id, status, totalInCents, correlationId }`
 
 ## Passo 8 — RabbitMQ entrega
 
-Exchange `topic` encaminha para filas ligadas a routing keys matchables (`order.created`, `order.*`, `#`, etc.). Cada serviço consumidor (payment, inventory, notification, realtime) declara sua própria fila durável e a binda.
+Exchange `topic` encaminha para filas ligadas a routing keys matchables (`order.created`, `order.*`, `#`, etc.). Cada serviço consumidor (payment, inventory, realtime) declara sua própria fila e a binda. Filas de trabalho de domínio levam `x-dead-letter-exchange: tap-eda.dlx`.
 
 ## Passo 9 — Consumidor processa
 
-Consumer lê mensagem, deduplica por `eventId`, processa, emite novos eventos de domínio seguindo o mesmo padrão (com `causationId` apontando para o `eventId` do evento que desencadeou).
+Consumer fino valida o envelope (`parseDomainEventEnvelope`). Envelope inválido → `PoisonMessageError` → DLQ sem retry. Envelope válido → `commandBus.execute(...)`. O handler deduplica por `eventId` (`ProcessedInboundEvent`) na mesma `@Transactional()`, processa e emite novos eventos (com `causationId` = `eventId` inbound).
+
+## Passo 9b — Falha no consumo
+
+| Falha | Destino |
+|---|---|
+| JSON inválido / `PoisonMessageError` | DLQ (`tap-eda.dlq`) imediata via DLX da fila |
+| Exceção transitória no handler | Fila de retry do nível (`tap-eda.retry.<D>ms`); após TTL volta à fila de origem |
+| Tentativas esgotadas | Publicação explícita na DLX com headers `x-tap-*` |
+| `retryPolicy: false` (realtime) | `ack` + log — fan-out ao vivo não re-tenta |
+
+A re-entrega após retry **não** passa pelo exchange principal (evita re-exibir no `realtime`). Idempotência continua garantida pelo dedupe por `eventId`. Procedimento de replay: [`docs/recipes/replay-da-dlq.md`](../../../docs/recipes/replay-da-dlq.md).
 
 ## Invariantes ponta a ponta
 
@@ -91,7 +102,7 @@ Consumer lê mensagem, deduplica por `eventId`, processa, emite novos eventos de
 ## Como debugar um fluxo
 
 1. Faça a mutation, anote o `correlationId` retornado.
-2. `query { eventTimeline(correlationId: "...") { eventType producer occurredAt payloadJson } }` — lista tudo que o `api-gateway` enfileirou para aquele fluxo, em ordem cronológica.
+2. `query { eventTimeline(correlationId: "...") { eventType producer occurredAt payloadJson } }` — lista tudo que o `order` enfileirou para aquele fluxo, em ordem cronológica.
 3. Para ver também o stream append-only (auditoria mais fiel, inclusive eventos que não saíram da outbox):
    - `SELECT * FROM "OrderDomainEvent" WHERE "aggregateId" = '<orderId>' ORDER BY "aggregateVersion"`.
 4. Para ver o estado da outbox:
@@ -99,5 +110,6 @@ Consumer lê mensagem, deduplica por `eventId`, processa, emite novos eventos de
 
 ## Retries e idempotência — contrato público
 
-- **Publisher garante "at-least-once".** O consumidor **deve** deduplicar pelo `eventId`.
-- **Reentrância no handler é proibida.** Se uma tx falha, a retentativa é feita pelo cliente — o `correlationId` muda em nova tentativa (novo fluxo). Se você precisa de idempotência no lado da escrita, use um `requestId` explícito no input e armazene em tabela dedicada (padrão ainda não existente neste repositório).
+- **Publisher e consumer garantem "at-least-once".** O consumidor **deve** deduplicar pelo `eventId` — retries do kernel reentregam a mesma mensagem.
+- **Poison não é re-tentado.** Envelope fora do contrato vai direto para a DLQ.
+- **Reentrância no handler de escrita síncrona (GraphQL/gRPC) é proibida** sem chave de idempotência explícita. Se uma tx falha no lado do cliente, a retentativa gera novo `correlationId` (novo fluxo). No caminho de eventos, a chave é o `eventId` inbound.

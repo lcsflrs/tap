@@ -1,8 +1,8 @@
-import { AggregateRoot } from '../@shared/aggregate-root';
-import { Cents } from '../@shared/cents';
-import { Id } from '../@shared/id';
-import { ToJSON } from '../@shared/to-json';
-import { DomainEvent } from '../events/domain-event';
+import { AggregateRoot } from '@tap/kernel/domain';
+import { Cents } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
+import { ToJSON } from '@tap/kernel/domain';
+import { DomainEvent } from '@tap/kernel/domain';
 import { PaymentApprovedEvent } from '../events/payment-approved.event';
 import { PaymentFailedEvent } from '../events/payment-failed.event';
 import { PaymentStatus } from './payment-status.enum';

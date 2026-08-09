@@ -1,6 +1,6 @@
-import { Id } from '../@shared/id';
+import { Id } from '@tap/kernel/domain';
 import { InventoryReservationItem } from '../model/inventory-reservation-item.entity';
-import { DomainEvent } from './domain-event';
+import { DomainEvent } from '@tap/kernel/domain';
 import {
   InventoryReservedItemPayload,
   InventoryReservedPayload,

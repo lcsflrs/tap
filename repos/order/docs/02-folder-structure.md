@@ -5,7 +5,7 @@
 ## Layout canônico
 
 ```
-repos/api-gateway/
+repos/order/                       # layout idêntico em payment e inventory
 ├── prisma/
 │   ├── schema.prisma              # Fonte única de verdade do banco
 │   └── migrations/
@@ -13,40 +13,51 @@ repos/api-gateway/
 │   └── prisma/                    # Gerado por `prisma generate` (não editar)
 ├── src/
 │   ├── @core/                     # Bootstrap do Nest
-│   │   ├── main.ts                # NestFactory.create + CORS + listen
+│   │   ├── main.ts                # NestFactory.create + CORS + gRPC microservice + listen
 │   │   ├── app.module.ts          # Importa ClsModule, GraphQLModule, CqrsModule, Application, Infrastructure, Entrypoint
 │   │   └── health.resolver.ts     # Query { health }
 │   │
-│   ├── domain/                    # ❗ Zero dependências de framework (só @nestjs/cqrs.AggregateRoot via @shared)
-│   │   ├── @shared/               # Primitivas: AggregateRoot, Entity, Id, Cents, ValueObject, ToJSON
+│   ├── domain/                    # ❗ Zero dependências de framework (importa primitivas de @tap/kernel/domain)
 │   │   ├── model/                 # Agregados + entidades + enums de domínio
-│   │   ├── events/                # DomainEvent abstrato, subclasses, payloads e routing-keys
-│   │   ├── outbox/                # Contrato `Outbox` (porta)
+│   │   ├── events/                # Subclasses de DomainEvent, payloads e routing-keys
 │   │   └── repositories/          # Contratos `XRepository` (portas)
 │   │
 │   ├── application/               # Casos de uso (CQRS write-side)
 │   │   ├── application.module.ts  # Agrega módulos de aplicação
-│   │   ├── @shared/
-│   │   │   ├── domain-event.publisher.ts  # Orquestra stream + outbox
-│   │   │   └── domain-event.envelope.ts   # Monta o envelope publicado
-│   │   ├── event-log/dto/         # DTOs usados por resolvers de leitura que vivem em infra (é permitido)
+│   │   ├── event-log/             # Read-path da timeline de eventos
+│   │   │   ├── event-log.module.ts
+│   │   │   ├── queries/           # `event-timeline.handler.ts` (@QueryHandler)
+│   │   │   └── dto/               # DTOs usados por resolvers de leitura que vivem em infra (é permitido)
+│   │   ├── saga/                  # Só no `order`: orquestração da saga
+│   │   │   ├── saga.module.ts
+│   │   │   ├── commands/          # Um handler por transição (`advance-saga-on-*`, `complete-order`, ...)
+│   │   │   ├── consumers/         # Um consumer fino por fato consumido (`*-saga.consumer.ts`)
+│   │   │   ├── inbound-dedupe.ts  # Helper local de dedupe por `inboundEventId`
+│   │   │   └── saga-step-result.ts
 │   │   └── <contexto>/            # Ex.: `order/`
 │   │       ├── <contexto>.module.ts
 │   │       ├── commands/          # `xxx.handler.ts` com a classe Command + @CommandHandler
+│   │       ├── queries/           # `xxx.handler.ts` com a classe Query + @QueryHandler
 │   │       ├── dto/               # @InputType e @ObjectType do GraphQL
 │   │       └── factories/         # Builders puros que montam agregados a partir do DTO
 │   │
 │   ├── infrastructure/            # Adapters (implementações das portas) e entrypoints
 │   │   ├── infrastructure.module.ts  # Liga cada contrato ao seu adapter com `useExisting`
-│   │   ├── prisma/                # PrismaService + PrismaModule (Global)
-│   │   ├── rabbitmq/              # RabbitmqService + RabbitmqModule
 │   │   ├── repositories/          # Implementações Prisma dos repositórios de domínio + mappers
-│   │   ├── events/                # Implementação Prisma do `DomainEventStore`
-│   │   ├── outbox/                # `PrismaOutbox` + `OutboxWorkerService` + `OutboxModule`
-│   │   └── entrypoint/            # Resolvers GraphQL (Mutations/Queries) + EntrypointModule
+│   │   ├── entrypoint/            # Entrypoints + EntrypointModule
+│   │   │   ├── order.resolver.ts          # Mutations/Queries GraphQL
+│   │   │   ├── event-timeline.resolver.ts
+│   │   │   ├── order.grpc-controller.ts   # @GrpcMethod — consumido pelo api-gateway
+│   │   │   └── order.grpc.mapper.ts       # domínio ↔ tipos de @tap/contracts
+│   │   ├── filters/grpc-exception.filter.ts
+│   │   └── prisma/prisma-kernel.module.ts # Liga delegates do serviço ao @tap/kernel
 │   │
 │   └── schema.gql                 # Gerado (autoSchemaFile); committed para auditoria de contrato
 ```
+
+**Scaffolding compartilhado** (`AggregateRoot`, `Id`, `Cents`, `DomainEventPublisher`, outbox worker, RabbitMQ, event store, dedupe, `AllExceptionsFilter`) vive em `@tap/kernel` — importado, **não** replicado em cada serviço. Ver `repos/kernel/src/`. **Contratos gRPC** vivem em `@tap/contracts/order/v1`, gerados de `repos/contracts/proto/`.
+
+`saga/` existe só no `order` (orquestrador). Em `payment` e `inventory`, os consumers ficam em `application/<contexto-consumido>/` — ex.: `repos/inventory/src/application/order/order-inventory-reservation-requested.consumer.ts`.
 
 ## Regras de dependência entre camadas
 
@@ -61,12 +72,12 @@ Direção permitida: **`entrypoint → application → domain`** e **`infrastruc
 
 ### Regras duras
 
-1. **`src/domain/**` não importa `@nestjs/common`, `@nestjs/graphql`, Prisma, RabbitMQ, nem nada de `application/` ou `infrastructure/`.** Única exceção tolerada: `@nestjs/cqrs` via `@shared/aggregate-root.ts` (para herdar o `AggregateRoot` que provê `apply`/`getUncommittedEvents`).
+1. **`src/domain/**` não importa `@nestjs/common`, `@nestjs/graphql`, Prisma, RabbitMQ, nem nada de `application/` ou `infrastructure/`.** Primitivas de domínio (`Id`, `Cents`, `AggregateRoot`, portas de outbox/event store) vêm de `@tap/kernel/domain`.
 2. **`src/application/**` importa apenas `domain/` (portas/agregados) e primitivas do Nest (`@Injectable`, CQRS, `@nestjs-cls/transactional`). Nunca importa Prisma/RabbitMQ.**
 3. **Implementações de porta ficam em `infrastructure/`** e são ligadas no `InfrastructureModule` via `{ provide: XRepository, useExisting: XPrismaRepository }`.
 4. **DTOs GraphQL (`@InputType`, `@ObjectType`) vivem em `application/<contexto>/dto/`.** Resolvers (`@Resolver`, `@Mutation`, `@Query`) vivem em `infrastructure/entrypoint/`.
 5. **Mappers Prisma ↔ Domínio** ficam em `infrastructure/repositories/<aggregate>.mapper.ts`. Nunca em `domain/`.
-6. **`generated/prisma/`** só é importada em `infrastructure/` e (excepcionalmente) em `application/` quando o tipo `OrderStatus` do Prisma é reutilizado como `@Field` do GraphQL — ver `created-order.model.ts`.
+6. **`generated/prisma/`** só é importada em `infrastructure/` e (excepcionalmente) em `application/` quando o tipo `OrderStatus` do Prisma é reutilizado como `@Field` do GraphQL — ver `application/order/dto/order.model.ts`.
 7. **Tokens de injeção**: classes `abstract` do `domain/` servem como token. Não usar strings nem `Symbol` para DI.
 8. **Barrel files (`index.ts`) não são usados.** Sempre caminhos completos.
 
@@ -82,7 +93,9 @@ Direção permitida: **`entrypoint → application → domain`** e **`infrastruc
 | Input/Output GraphQL | `application/payment/dto/*.input.ts` / `*.model.ts` |
 | Builder a partir do DTO | `application/payment/factories/approve-payment.factory.ts` |
 | Mutation que dispara o command | `infrastructure/entrypoint/payment.resolver.ts` |
+| Consumer de um evento de outro serviço | `application/<contexto-consumido>/<evento>.consumer.ts` (no `order`: `application/saga/consumers/`) |
 | Módulo do contexto | `application/payment/payment.module.ts` + registrar em `ApplicationModule` |
+| Qualquer coisa de outbox, event store, envelope, dedupe ou RabbitMQ | **Lugar nenhum** — já existe em `@tap/kernel`, importe |
 
 ## Convenção de nome de arquivo
 

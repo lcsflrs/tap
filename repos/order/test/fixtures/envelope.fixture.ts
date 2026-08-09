@@ -1,4 +1,4 @@
-import type { DomainEventEnvelope } from '../../src/application/@shared/domain-event.envelope';
+import type { DomainEventEnvelope } from '@tap/kernel/application';
 
 export const FIXTURE_INBOUND_EVENT_ID = 'evt-in-1';
 

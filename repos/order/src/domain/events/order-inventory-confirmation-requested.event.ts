@@ -1,9 +1,10 @@
-import { DomainEvent } from './domain-event';
+import { DomainEvent } from '@tap/kernel/domain';
 import { ORDER_INVENTORY_CONFIRMATION_REQUESTED_ROUTING_KEY } from './routing-keys';
 import type { SagaCommandPayload } from './saga-command.payload';
 
 export class OrderInventoryConfirmationRequestedEvent extends DomainEvent<SagaCommandPayload> {
-  static readonly EVENT_TYPE = ORDER_INVENTORY_CONFIRMATION_REQUESTED_ROUTING_KEY;
+  static readonly EVENT_TYPE =
+    ORDER_INVENTORY_CONFIRMATION_REQUESTED_ROUTING_KEY;
   static readonly EVENT_VERSION = 1;
 
   constructor(readonly payload: SagaCommandPayload) {

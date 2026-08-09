@@ -43,6 +43,11 @@ type Health {
   checkedAt: DateTime!
   dependencies: [HealthDependency!]!
 
+  """
+  Profundidade da DLQ terminal (tap-eda.dlq). Sempre null aqui — o api-gateway não tem broker.
+  """
+  dlqDepth: Int
+
   """Nome canônico do serviço (ex.: 'api-gateway')"""
   service: String!
 

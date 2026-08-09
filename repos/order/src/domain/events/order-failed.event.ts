@@ -1,4 +1,4 @@
-import { DomainEvent } from './domain-event';
+import { DomainEvent } from '@tap/kernel/domain';
 import type { OrderFailedPayload } from './order-failed.payload';
 import { ORDER_FAILED_ROUTING_KEY } from './routing-keys';
 

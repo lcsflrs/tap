@@ -37,6 +37,11 @@ type Health {
   checkedAt: DateTime!
   dependencies: [HealthDependency!]!
 
+  """
+  Profundidade da DLQ terminal (tap-eda.dlq). Null quando não foi possível consultar o broker.
+  """
+  dlqDepth: Int
+
   """Nome canônico do serviço (ex.: 'realtime')"""
   service: String!
 
@@ -69,6 +74,11 @@ type Query {
 type ServiceHealth {
   """Vazio quando o serviço está inacessível"""
   dependencies: [HealthDependency!]!
+
+  """
+  Profundidade da DLQ terminal reportada pelo serviço. Null quando inacessível ou sem broker (ex.: api-gateway).
+  """
+  dlqDepth: Int
 
   """Quando o realtime concluiu a última checagem"""
   lastCheckedAt: DateTime!

@@ -7,25 +7,23 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { APP_FILTER } from '@nestjs/core';
 import { ClsModule } from 'nestjs-cls';
 import { join } from 'path';
-import { PrismaModule } from 'src/infrastructure/prisma/prisma.module';
+import {
+  AllExceptionsFilter,
+  RabbitmqModule,
+} from '@tap/kernel/infrastructure';
 import { PrismaClient } from '../../generated/prisma/client';
 import { ApplicationModule } from '../application/application.module';
-import { AllExceptionsFilter } from '../infrastructure/filters/all-exceptions.filter';
 import { EntrypointModule } from '../infrastructure/entrypoint/entrypoint.module';
-import { InfrastructureModule } from '../infrastructure/infrastructure.module';
+import { OrderPrismaModule } from '../infrastructure/prisma/prisma-kernel.module';
 import { HealthResolver } from './health.resolver';
 
 @Module({
   imports: [
-    GraphQLModule.forRoot<ApolloDriverConfig>({
-      driver: ApolloDriver,
-      autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
-      sortSchema: true,
-    }),
     ClsModule.forRoot({
+      global: true,
       plugins: [
         new ClsPluginTransactional({
-          imports: [PrismaModule],
+          imports: [OrderPrismaModule],
           adapter: new TransactionalAdapterPrisma({
             prismaInjectionToken: PrismaClient,
             sqlFlavor: 'postgresql',
@@ -33,8 +31,14 @@ import { HealthResolver } from './health.resolver';
         }),
       ],
     }),
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
+      sortSchema: true,
+    }),
     CqrsModule.forRoot(),
-    InfrastructureModule,
+    OrderPrismaModule,
+    RabbitmqModule,
     ApplicationModule,
     EntrypointModule,
   ],

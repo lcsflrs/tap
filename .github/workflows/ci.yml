@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.7"
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run prisma:generate
+
+      - name: Verify contracts codegen (no drift)
+        run: bun run contracts:verify
+
+      - run: bun run lint
+
+      - run: bun run typecheck
+
+      - name: Prisma validate
+        run: |
+          DATABASE_URL="$DATABASE_URL_ORDER" bun run --cwd repos/order prisma:validate
+          DATABASE_URL="$DATABASE_URL_PAYMENT" bun run --cwd repos/payment prisma:validate
+          DATABASE_URL="$DATABASE_URL_INVENTORY" bun run --cwd repos/inventory prisma:validate
+        env:
+          DATABASE_URL_ORDER: postgresql://ci:ci@localhost:5432/tap?schema=orders
+          DATABASE_URL_PAYMENT: postgresql://ci:ci@localhost:5432/tap?schema=payment
+          DATABASE_URL_INVENTORY: postgresql://ci:ci@localhost:5432/tap?schema=inventory
+
+      - run: bun run format:check
+
+      - run: bun run build
+
+      - run: bun run test

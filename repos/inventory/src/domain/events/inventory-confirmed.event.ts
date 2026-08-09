@@ -1,5 +1,5 @@
-import { Id } from '../@shared/id';
-import { DomainEvent } from './domain-event';
+import { Id } from '@tap/kernel/domain';
+import { DomainEvent } from '@tap/kernel/domain';
 import type { InventoryConfirmedPayload } from './inventory-confirmed.payload';
 import { INVENTORY_CONFIRMED_ROUTING_KEY } from './routing-keys';
 

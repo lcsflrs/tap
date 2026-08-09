@@ -1,17 +1,18 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import type { PaymentApprovedPayload } from 'src/domain/events/payment-approved.payload';
 import { PAYMENT_APPROVED_ROUTING_KEY } from 'src/domain/events/routing-keys';
-import { RabbitmqService } from 'src/infrastructure/rabbitmq/rabbitmq.service';
-import { parseDomainEventEnvelope } from '../../@shared/domain-event.envelope';
+import {
+  PoisonMessageError,
+  RabbitmqService,
+} from '@tap/kernel/infrastructure';
+import { parseDomainEventEnvelope } from '@tap/kernel/application';
 import { AdvanceSagaOnPaymentApprovedCommand } from '../commands/advance-saga-on-payment-approved.handler';
 
 const QUEUE = 'order.saga.payment.approved';
 
 @Injectable()
 export class PaymentApprovedSagaConsumer implements OnModuleInit {
-  private readonly logger = new Logger(PaymentApprovedSagaConsumer.name);
-
   constructor(
     private readonly rabbitmq: RabbitmqService,
     private readonly commandBus: CommandBus,
@@ -24,8 +25,7 @@ export class PaymentApprovedSagaConsumer implements OnModuleInit {
       async (msg) => {
         const envelope = parseDomainEventEnvelope<PaymentApprovedPayload>(msg);
         if (!envelope || envelope.eventType !== PAYMENT_APPROVED_ROUTING_KEY) {
-          this.logger.warn('Invalid payment.approved envelope; dropping');
-          return;
+          throw new PoisonMessageError('Invalid payment.approved envelope');
         }
         await this.commandBus.execute(
           new AdvanceSagaOnPaymentApprovedCommand(
@@ -36,6 +36,9 @@ export class PaymentApprovedSagaConsumer implements OnModuleInit {
           ),
         );
       },
+      // Caminho sensível a latência: reagir ao pagamento rápido, sem
+      // esperar minutos numa fila de retry lenta.
+      { retryPolicy: 'fast' },
     );
   }
 }

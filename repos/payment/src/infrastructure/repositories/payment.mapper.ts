@@ -3,7 +3,9 @@ import { Payment } from 'src/domain/model/payment.aggregate';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PaymentStatus as PrismaPaymentStatus } from '../../../generated/prisma/enums';
 
-export type PaymentPersistenceRow = Prisma.PaymentGetPayload<{}>;
+export type PaymentPersistenceRow = Prisma.PaymentGetPayload<
+  Record<string, never>
+>;
 
 export class PaymentMapper {
   static toPersistence(payment: Payment): Prisma.PaymentCreateInput {

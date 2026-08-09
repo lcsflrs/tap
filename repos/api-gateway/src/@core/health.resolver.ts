@@ -38,6 +38,13 @@ export class HealthModel {
 
   @Field(() => GraphQLISODateTime)
   checkedAt: Date;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Profundidade da DLQ terminal (tap-eda.dlq). Sempre null aqui — o api-gateway não tem broker.',
+  })
+  dlqDepth: number | null;
 }
 
 /**
@@ -58,6 +65,7 @@ export class HealthResolver {
       dependencies: [],
       uptimeSeconds: Math.floor(process.uptime()),
       checkedAt: new Date(),
+      dlqDepth: null,
     };
   }
 }

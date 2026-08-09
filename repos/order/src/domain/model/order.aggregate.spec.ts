@@ -1,7 +1,7 @@
+import { describe, it, expect } from 'bun:test';
 import { OrderFailurePhase } from './order-failure-phase.enum';
 import { OrderSagaStep } from './order-saga-step.enum';
 import { OrderStatus } from './order-status.enum';
-import { Order } from './order.aggregate';
 import {
   advanceOrderToStep,
   createTestOrder,

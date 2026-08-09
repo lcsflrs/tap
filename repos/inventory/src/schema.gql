@@ -28,6 +28,11 @@ type Health {
   checkedAt: DateTime!
   dependencies: [HealthDependency!]!
 
+  """
+  Profundidade da DLQ terminal (tap-eda.dlq). Null quando não foi possível consultar o broker.
+  """
+  dlqDepth: Int
+
   """Nome canônico do serviço (ex.: 'order')"""
   service: String!
 

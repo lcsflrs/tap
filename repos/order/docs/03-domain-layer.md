@@ -6,7 +6,7 @@
 
 ### `ValueObject` interface
 
-```1:3:repos/api-gateway/src/domain/@shared/value-object.ts
+```1:3:repos/kernel/src/domain/@shared/value-object.ts
 export interface ValueObject {
   equals(other: this): boolean;
 }
@@ -26,7 +26,7 @@ Todo value object implementa `equals`. Valores são imutáveis (campos `private 
 
 ### `Entity` interface
 
-```1:5:repos/api-gateway/src/domain/@shared/entity.ts
+```1:5:repos/kernel/src/domain/@shared/entity.ts
 import { Id } from './id';
 
 export interface Entity {
@@ -38,7 +38,7 @@ Entidades têm identidade (`id`). Value Objects não.
 
 ### `AggregateRoot`
 
-```1:15:repos/api-gateway/src/domain/@shared/aggregate-root.ts
+```1:15:repos/kernel/src/domain/@shared/aggregate-root.ts
 import { AggregateRoot as AggregateRootNest } from '@nestjs/cqrs';
 import { Entity } from './entity';
 import { Id } from './id';
@@ -63,7 +63,7 @@ export abstract class AggregateRoot
 
 Utilitário para inferir o shape serializado de um objeto com `toJSON()`:
 
-```1:1:repos/api-gateway/src/domain/@shared/to-json.ts
+```1:1:repos/kernel/src/domain/@shared/to-json.ts
 export type ToJSON<T> = T extends { toJSON(): infer R } ? R : never;
 ```
 
@@ -82,7 +82,7 @@ Usado em `Order.fromJSON(json: ToJSON<Order>)` para garantir contrato ida/volta.
 5. **`toJSON()` define o contrato serializado** (usado pelo mapper Prisma e pelo `fromJSON`).
 6. **Eventos pendentes são drenados por `pullDomainEvents()`**, não diretamente por `getUncommittedEvents()`. O método deve copiar o array antes de `commit()` — `getUncommittedEvents()` retorna a referência interna.
 
-```87:98:repos/api-gateway/src/domain/model/order.aggregate.ts
+```87:98:repos/order/src/domain/model/order.aggregate.ts
   /**
    * Retorna e limpa os eventos não comitados (padrão Nest CQRS).
    *
@@ -112,7 +112,7 @@ Usado em `Order.fromJSON(json: ToJSON<Order>)` para garantir contrato ida/volta.
 
 ### Classe base
 
-```1:25:repos/api-gateway/src/domain/events/domain-event.ts
+```1:25:repos/kernel/src/domain/events/domain-event.ts
 import { randomUUID } from 'node:crypto';
 
 /**
@@ -167,7 +167,7 @@ export abstract class DomainEvent<TPayload extends object = object> {
 - Classe `abstract` (não `interface`), para servir como token de injeção no Nest.
 - Métodos retornam agregados ou primitivos de domínio. **Nunca** retornam tipos do Prisma.
 
-```1:7:repos/api-gateway/src/domain/repositories/order.repository.ts
+```1:7:repos/order/src/domain/repositories/order.repository.ts
 import { Id } from '../@shared/id';
 import { Order } from '../model/order.aggregate';
 

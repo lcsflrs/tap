@@ -1,6 +1,8 @@
-# api-gateway — Documentação para LLMs
+# order (e serviços de domínio) — Documentação para LLMs
 
-> Este diretório descreve, de forma determinística, como o serviço `api-gateway` está estruturado e **quais decisões devem ser reproduzidas** ao adicionar novo código. Foi escrito para que outra LLM (ou desenvolvedor) possa ler os arquivos e continuar o trabalho sem inferir convenções a partir de exemplos.
+> Este diretório descreve, de forma determinística, como o serviço `order` está estruturado e **quais decisões devem ser reproduzidas** ao adicionar novo código. É o docset **canônico** dos write-models (`order`, `payment`, `inventory`). Foi escrito para que outra LLM (ou desenvolvedor) possa ler os arquivos e continuar o trabalho sem inferir convenções a partir de exemplos.
+>
+> **Atenção:** os capítulos 01 e 03–06 foram escritos antes da extração do `@tap/kernel`. Os caminhos citados foram corrigidos, mas os intervalos de linha nas citações de código podem estar defasados. Onde houver conflito, valem [`02-folder-structure.md`](./02-folder-structure.md) e [`08-recipes.md`](./08-recipes.md), que estão sincronizados com o código atual.
 >
 > **Se você é uma LLM:** leia os arquivos nesta ordem antes de escrever código neste repositório. Siga as regras literalmente — elas foram extraídas do código existente.
 

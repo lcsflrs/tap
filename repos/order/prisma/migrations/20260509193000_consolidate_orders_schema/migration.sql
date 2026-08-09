@@ -16,16 +16,16 @@ BEGIN
   END IF;
 
   IF to_regclass('order."Order"') IS NOT NULL THEN
-    ALTER TABLE order."Order" SET SCHEMA orders;
+    ALTER TABLE "order"."Order" SET SCHEMA orders;
   END IF;
   IF to_regclass('order."OrderItem"') IS NOT NULL THEN
-    ALTER TABLE order."OrderItem" SET SCHEMA orders;
+    ALTER TABLE "order"."OrderItem" SET SCHEMA orders;
   END IF;
   IF to_regclass('order."OrderDomainEvent"') IS NOT NULL THEN
-    ALTER TABLE order."OrderDomainEvent" SET SCHEMA orders;
+    ALTER TABLE "order"."OrderDomainEvent" SET SCHEMA orders;
   END IF;
   IF to_regclass('order."MessageOutbox"') IS NOT NULL THEN
-    ALTER TABLE order."MessageOutbox" SET SCHEMA orders;
+    ALTER TABLE "order"."MessageOutbox" SET SCHEMA orders;
   END IF;
 
   IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'order')
@@ -34,7 +34,7 @@ BEGIN
        JOIN pg_namespace n ON n.oid = c.relnamespace
        WHERE n.nspname = 'order' AND c.relkind = 'r'
      ) THEN
-    DROP SCHEMA order CASCADE;
+    DROP SCHEMA "order" CASCADE;
   END IF;
 END
 $$;

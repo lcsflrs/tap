@@ -1,9 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
-import { ProcessedInboundEventRepository } from 'src/domain/processed-inbound/processed-inbound-event.repository';
 import { InfrastructureModule } from 'src/infrastructure/infrastructure.module';
-import { PrismaProcessedInboundEventRepository } from 'src/infrastructure/processed-inbound/prisma-processed-inbound-event.repository';
-import { DomainEventPublisher } from '../@shared/domain-event.publisher';
+import { DomainEventPublisher } from '@tap/kernel/application';
 import { AdvanceSagaOnInventoryReservedHandler } from './commands/advance-saga-on-inventory-reserved.handler';
 import { AdvanceSagaOnPaymentApprovedHandler } from './commands/advance-saga-on-payment-approved.handler';
 import { CompensateOnPaymentFailedHandler } from './commands/compensate-on-payment-failed.handler';
@@ -43,11 +41,6 @@ const CONSUMERS = [
   imports: [CqrsModule, InfrastructureModule],
   providers: [
     DomainEventPublisher,
-    PrismaProcessedInboundEventRepository,
-    {
-      provide: ProcessedInboundEventRepository,
-      useExisting: PrismaProcessedInboundEventRepository,
-    },
     ...HANDLERS,
     ...CONSUMERS,
   ],

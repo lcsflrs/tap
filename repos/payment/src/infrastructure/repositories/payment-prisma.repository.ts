@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
 import { Injectable } from '@nestjs/common';
-import { Id } from 'src/domain/@shared/id';
+import { Id } from '@tap/kernel/domain';
 import { Payment } from 'src/domain/model/payment.aggregate';
 import { PaymentRepository } from 'src/domain/repositories/payment.repository';
 import { PaymentMapper } from './payment.mapper';

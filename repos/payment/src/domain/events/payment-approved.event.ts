@@ -1,6 +1,6 @@
-import { Cents } from '../@shared/cents';
-import { Id } from '../@shared/id';
-import { DomainEvent } from './domain-event';
+import { Cents } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
+import { DomainEvent } from '@tap/kernel/domain';
 import { PaymentApprovedPayload } from './payment-approved.payload';
 import { PAYMENT_APPROVED_ROUTING_KEY } from './routing-keys';
 

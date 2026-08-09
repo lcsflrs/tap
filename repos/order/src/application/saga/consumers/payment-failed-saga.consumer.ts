@@ -1,17 +1,18 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import type { PaymentFailedPayload } from 'src/domain/events/payment-failed.payload';
 import { PAYMENT_FAILED_ROUTING_KEY } from 'src/domain/events/routing-keys';
-import { RabbitmqService } from 'src/infrastructure/rabbitmq/rabbitmq.service';
-import { parseDomainEventEnvelope } from '../../@shared/domain-event.envelope';
+import {
+  PoisonMessageError,
+  RabbitmqService,
+} from '@tap/kernel/infrastructure';
+import { parseDomainEventEnvelope } from '@tap/kernel/application';
 import { CompensateOnPaymentFailedCommand } from '../commands/compensate-on-payment-failed.handler';
 
 const QUEUE = 'order.saga.payment.failed';
 
 @Injectable()
 export class PaymentFailedSagaConsumer implements OnModuleInit {
-  private readonly logger = new Logger(PaymentFailedSagaConsumer.name);
-
   constructor(
     private readonly rabbitmq: RabbitmqService,
     private readonly commandBus: CommandBus,
@@ -24,8 +25,7 @@ export class PaymentFailedSagaConsumer implements OnModuleInit {
       async (msg) => {
         const envelope = parseDomainEventEnvelope<PaymentFailedPayload>(msg);
         if (!envelope || envelope.eventType !== PAYMENT_FAILED_ROUTING_KEY) {
-          this.logger.warn('Invalid payment.failed envelope; dropping');
-          return;
+          throw new PoisonMessageError('Invalid payment.failed envelope');
         }
         await this.commandBus.execute(
           new CompensateOnPaymentFailedCommand(
@@ -37,6 +37,8 @@ export class PaymentFailedSagaConsumer implements OnModuleInit {
           ),
         );
       },
+      // Caminho sensível a latência: mesma política do payment.approved.
+      { retryPolicy: 'fast' },
     );
   }
 }

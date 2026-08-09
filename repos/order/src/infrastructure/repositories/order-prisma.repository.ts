@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
 import { Injectable } from '@nestjs/common';
-import { Id } from 'src/domain/@shared/id';
+import { Id } from '@tap/kernel/domain';
 import { Order } from 'src/domain/model/order.aggregate';
 import { OrderRepository } from 'src/domain/repositories/order.repository';
 import { OrderMapper } from './order.mapper';

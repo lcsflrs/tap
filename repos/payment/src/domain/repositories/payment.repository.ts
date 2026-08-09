@@ -1,4 +1,4 @@
-import { Id } from '../@shared/id';
+import { Id } from '@tap/kernel/domain';
 import { Payment } from '../model/payment.aggregate';
 
 export abstract class PaymentRepository {

@@ -1,19 +1,25 @@
 import { Module } from '@nestjs/common';
-import { DomainEventStore } from 'src/domain/events/domain-event.store';
-import { Outbox } from 'src/domain/outbox/outbox';
+import {
+  DomainEventStore,
+  Outbox,
+  ProcessedInboundEventRepository,
+} from '@tap/kernel/domain';
+import {
+  DOMAIN_EVENT_DELEGATE,
+  OutboxModule,
+  PrismaDomainEventStore,
+  PrismaOutbox,
+  PrismaProcessedInboundEventRepository,
+  RabbitmqModule,
+} from '@tap/kernel/infrastructure';
 import { InventoryReservationRepository } from 'src/domain/repositories/inventory-reservation.repository';
-import { PrismaDomainEventStore } from './events/prisma-domain-event.store';
-import { OutboxModule } from './outbox/outbox.module';
-import { PrismaOutbox } from './outbox/prisma-outbox';
-import { PrismaModule } from './prisma/prisma.module';
-import { RabbitmqModule } from './rabbitmq/rabbitmq.module';
-import { ProcessedInboundEventRepository } from '../domain/processed-inbound/processed-inbound-event.repository';
-import { PrismaProcessedInboundEventRepository } from './processed-inbound/prisma-processed-inbound-event.repository';
 import { InventoryReservationPrismaRepository } from './repositories/inventory-reservation-prisma.repository';
+import { InventoryPrismaModule } from './prisma/prisma-kernel.module';
 
 @Module({
-  imports: [PrismaModule, RabbitmqModule, OutboxModule],
+  imports: [InventoryPrismaModule, RabbitmqModule, OutboxModule],
   providers: [
+    { provide: DOMAIN_EVENT_DELEGATE, useValue: 'inventoryDomainEvent' },
     InventoryReservationPrismaRepository,
     PrismaDomainEventStore,
     PrismaOutbox,
@@ -30,7 +36,7 @@ import { InventoryReservationPrismaRepository } from './repositories/inventory-r
     },
   ],
   exports: [
-    PrismaModule,
+    InventoryPrismaModule,
     RabbitmqModule,
     InventoryReservationRepository,
     DomainEventStore,

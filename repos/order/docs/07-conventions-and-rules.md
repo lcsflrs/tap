@@ -74,11 +74,11 @@
 ## Imports
 
 - Paths absolutos via `src/...` quando cruzam camadas (`import { OrderRepository } from 'src/domain/repositories/order.repository'`). Relativos quando é dentro da mesma camada/contexto.
-- **Nunca** importar de `dist/`, `generated/` diretamente em código de domínio ou aplicação — só `infrastructure/` toca `generated/prisma/` (com a exceção de `OrderStatus` reaproveitado em `application/order/dto/created-order.model.ts`).
+- **Nunca** importar de `dist/`, `generated/` diretamente em código de domínio ou aplicação — só `infrastructure/` toca `generated/prisma/` (com a exceção de `OrderStatus` reaproveitado em `application/order/dto/order.model.ts`).
 
 ## Estilo
 
-- ESLint + Prettier (config do NestJS). `pnpm run lint` / `pnpm run format`.
+- ESLint + Prettier (config do NestJS). `bun run lint` / `bun run --cwd repos/<serviço> format`.
 - Aspas simples. Ponto e vírgula obrigatório. Trailing comma `all`.
 - Comentários: **só** para intenção não óbvia, trade-offs, ou avisos. **Nunca** narrar o código. JSDoc permitido em contratos públicos (classes abstratas, tipos exportados).
 
@@ -89,10 +89,13 @@
 3. ❌ **Aplicar `this.commit()` sem copiar antes.** Drena via `pullDomainEvents()`.
 4. ❌ **Validação de invariante de domínio em factory/handler.** Ela pertence ao agregado.
 5. ❌ **Throwing `BadRequestException` no domínio.** Domínio lança `Error`; factory/handler converte.
-6. ❌ **Import de Prisma/Nest framework em `domain/`.** Única exceção: `AggregateRoot` do `@nestjs/cqrs` via `@shared/`.
+6. ❌ **Import de Prisma/Nest framework em `domain/`.** Primitivas vêm de `@tap/kernel/domain`; a única dependência de framework é o `AggregateRoot`, que o próprio kernel deriva de `@nestjs/cqrs`.
 7. ❌ **Repositório retornando tipo do Prisma.** Sempre retornar agregado/primitivo de domínio.
 8. ❌ **Esquecer `@Transactional()`** em handler que escreve.
 9. ❌ **Usar `prisma.$transaction`** manualmente dentro de um handler que já está `@Transactional()`.
 10. ❌ **Emitir evento fora do agregado.** Sempre `this.apply(new XxxEvent(...))` dentro do agregado.
 11. ❌ **Retornar `number` cru para dinheiro.** Converter para `Cents` assim que possível.
 12. ❌ **Guardar `Date` em payload.** Serializar para `occurredAt.toISOString()`.
+13. ❌ **Copiar scaffolding do `@tap/kernel` para dentro de um serviço.** Outbox, event store, envelope, dedupe, RabbitMQ e VOs são importados. Arquivo novo em `src/**/@shared/` é sinal de duplicação.
+14. ❌ **Consumir evento externo sem dedupe por `eventId`.** A entrega é at-least-once; sem `tryMarkProcessed` na mesma transação o efeito colateral duplica.
+15. ❌ **Editar `repos/contracts/src/generated/**` à mão.** Altere o `.proto` e rode `bun run contracts:generate`.

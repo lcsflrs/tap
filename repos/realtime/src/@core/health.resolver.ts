@@ -6,7 +6,7 @@ import {
   Query,
   Resolver,
 } from '@nestjs/graphql';
-import { RabbitmqService } from '../infrastructure/rabbitmq/rabbitmq.service';
+import { RabbitmqService } from '@tap/kernel/infrastructure';
 
 @ObjectType('HealthDependency')
 export class HealthDependencyModel {
@@ -39,6 +39,13 @@ export class HealthModel {
 
   @Field(() => GraphQLISODateTime)
   checkedAt: Date;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Profundidade da DLQ terminal (tap-eda.dlq). Null quando não foi possível consultar o broker.',
+  })
+  dlqDepth: number | null;
 }
 
 @Resolver()
@@ -48,7 +55,7 @@ export class HealthResolver {
   constructor(private readonly rabbit: RabbitmqService) {}
 
   @Query(() => HealthModel, { description: 'Health check do serviço' })
-  health(): HealthModel {
+  async health(): Promise<HealthModel> {
     const dependencies: HealthDependencyModel[] = [
       {
         name: 'rabbitmq',
@@ -67,6 +74,7 @@ export class HealthResolver {
       dependencies,
       uptimeSeconds: Math.floor(process.uptime()),
       checkedAt: new Date(),
+      dlqDepth: await this.rabbit.dlqDepth(),
     };
   }
 }

@@ -1,13 +1,13 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { CommandHandler, ICommand, ICommandHandler } from '@nestjs/cqrs';
 import { randomUUID } from 'node:crypto';
-import { Cents } from 'src/domain/@shared/cents';
-import { Id } from 'src/domain/@shared/id';
+import { Cents } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
 import { ORDER_PAYMENT_REQUESTED_ROUTING_KEY } from 'src/domain/events/routing-keys';
 import { Payment } from 'src/domain/model/payment.aggregate';
-import { ProcessedInboundEventRepository } from 'src/domain/processed-inbound/processed-inbound-event.repository';
+import { ProcessedInboundEventRepository } from '@tap/kernel/domain';
 import { PaymentRepository } from 'src/domain/repositories/payment.repository';
-import { DomainEventPublisher } from '../../@shared/domain-event.publisher';
+import { DomainEventPublisher } from '@tap/kernel/application';
 
 const PRODUCER = 'payment-service';
 

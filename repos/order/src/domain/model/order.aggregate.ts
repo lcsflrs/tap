@@ -1,8 +1,8 @@
-import { AggregateRoot } from '../@shared/aggregate-root';
-import { Cents } from '../@shared/cents';
-import { Id } from '../@shared/id';
-import { ToJSON } from '../@shared/to-json';
-import { DomainEvent } from '../events/domain-event';
+import { AggregateRoot } from '@tap/kernel/domain';
+import { Cents } from '@tap/kernel/domain';
+import { Id } from '@tap/kernel/domain';
+import { ToJSON } from '@tap/kernel/domain';
+import { DomainEvent } from '@tap/kernel/domain';
 import { OrderCompletedEvent } from '../events/order-completed.event';
 import { OrderCreatedEvent } from '../events/order-created.event';
 import type { OrderCreatedItemPayload } from '../events/order-created.payload';
@@ -79,11 +79,13 @@ export class Order extends AggregateRoot {
     return order;
   }
 
-  static fromJSON(json: ToJSON<Order> & {
-    sagaStep?: OrderSagaStep;
-    failureReason?: string | null;
-    failurePhase?: OrderFailurePhase | null;
-  }): Order {
+  static fromJSON(
+    json: ToJSON<Order> & {
+      sagaStep?: OrderSagaStep;
+      failureReason?: string | null;
+      failurePhase?: OrderFailurePhase | null;
+    },
+  ): Order {
     const items = json.items.map((i) => OrderItem.fromJSON(i));
 
     const recalculatedTotal = items.reduce(
@@ -137,7 +139,9 @@ export class Order extends AggregateRoot {
 
     this._sagaStep = OrderSagaStep.AWAITING_INVENTORY_RESULT;
     this.apply(
-      new OrderInventoryReservationRequestedEvent(this.buildSagaCommandPayload()),
+      new OrderInventoryReservationRequestedEvent(
+        this.buildSagaCommandPayload(),
+      ),
     );
   }
 
@@ -146,9 +150,7 @@ export class Order extends AggregateRoot {
     if (this._sagaStep !== OrderSagaStep.AWAITING_INVENTORY_RESULT) return;
 
     this._sagaStep = OrderSagaStep.AWAITING_PAYMENT;
-    this.apply(
-      new OrderPaymentRequestedEvent(this.buildSagaCommandPayload()),
-    );
+    this.apply(new OrderPaymentRequestedEvent(this.buildSagaCommandPayload()));
   }
 
   onInventoryFailed(reason: string): void {
@@ -197,13 +199,13 @@ export class Order extends AggregateRoot {
     );
   }
 
-  onInventoryReleased(_reason?: string): void {
+  onInventoryReleased(reason?: string): void {
     if (this.isTerminal()) return;
     if (this._sagaStep !== OrderSagaStep.AWAITING_RELEASE) return;
 
-    const reason =
-      this._failureReason ?? 'Payment failed — inventory released';
-    this.markFailed(reason, OrderFailurePhase.PAYMENT);
+    const failureReason =
+      this._failureReason ?? reason ?? 'Payment failed — inventory released';
+    this.markFailed(failureReason, OrderFailurePhase.PAYMENT);
   }
 
   private isTerminal(): boolean {
