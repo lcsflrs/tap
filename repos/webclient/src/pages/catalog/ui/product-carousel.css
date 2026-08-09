@@ -1,0 +1,37 @@
+.catalog-scroller {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.catalog-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.catalog-card {
+  transition:
+    transform 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.catalog-scroller--dragging .catalog-card,
+.catalog-scroller--dragging ~ .catalog-dots .catalog-dot {
+  transition: none;
+}
+
+.catalog-dots {
+  margin-top: -1.5rem;
+}
+
+.catalog-dot {
+  display: block;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 9999px;
+  background: currentColor;
+  color: rgb(156 163 175);
+  opacity: 0.35;
+  transform: scale(0.7);
+  transition:
+    transform 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}

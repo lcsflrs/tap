@@ -21,9 +21,9 @@ type AppLayoutProps = {
 export function AppLayout({ current, children }: AppLayoutProps) {
   return (
     <div className="app-shell">
-      <nav className="app-nav" aria-label="Navegação principal">
-        <span className="app-nav-brand">tap-eda</span>
-        <div className="app-nav-tabs">
+      {/* <nav className="app-nav hidden" aria-label="Navegação principal">
+        <span className="app-nav-brand hidden">tap-eda</span>
+        <div className="app-nav-tabs ">
           {NAV.map((item) => (
             <a
               key={item.id}
@@ -38,7 +38,7 @@ export function AppLayout({ current, children }: AppLayoutProps) {
             </a>
           ))}
         </div>
-      </nav>
+      </nav> */}
       <main className="app-main">{children}</main>
     </div>
   );
