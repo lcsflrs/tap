@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Minus } from "lucide-react";
 import { motion } from "motion/react";
 import type { CatalogItem } from "@/entities/product/model/types";
@@ -17,10 +17,31 @@ export function ProductCard({ item }: ProductCardProps) {
   const inCart = quantity > 0;
 
   const [heldQuantity, setHeldQuantity] = useState(quantity);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const rippleRef = useRef<HTMLSpanElement>(null);
+
   if (quantity > 0 && heldQuantity !== quantity) {
     setHeldQuantity(quantity);
   }
   const displayQuantity = inCart ? quantity : heldQuantity;
+
+  function playRipple(clientX: number, clientY: number) {
+    const card = cardRef.current;
+    const ripple = rippleRef.current;
+    if (!card || !ripple) return;
+
+    const rect = card.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const size = Math.max(rect.width, rect.height) * 2;
+
+    ripple.style.setProperty("--ripple-x", `${x}px`);
+    ripple.style.setProperty("--ripple-y", `${y}px`);
+    ripple.style.setProperty("--ripple-size", `${size}px`);
+    ripple.classList.remove("catalog-card-ripple--active");
+    void ripple.offsetWidth;
+    ripple.classList.add("catalog-card-ripple--active");
+  }
 
   return (
     <article
@@ -28,13 +49,21 @@ export function ProductCard({ item }: ProductCardProps) {
       className="catalog-card relative w-32 shrink-0 snap-start origin-center will-change-transform"
     >
       <div
+        ref={cardRef}
         role="button"
         tabIndex={0}
         aria-label={`Adicionar ${item.name} ao carrinho`}
-        onClick={() => add(item.id)}
+        onClick={(event) => {
+          playRipple(event.clientX, event.clientY);
+          add(item.id);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
+            const rect = cardRef.current?.getBoundingClientRect();
+            if (rect) {
+              playRipple(rect.left + rect.width / 2, rect.top + rect.height / 2);
+            }
             add(item.id);
           }
         }}
@@ -43,6 +72,12 @@ export function ProductCard({ item }: ProductCardProps) {
           inCart && "scale-[1.02] shadow-[0_2px_8px_#2c6f0d]",
         )}
       >
+        <span
+          ref={rippleRef}
+          aria-hidden
+          className="catalog-card-ripple"
+        />
+
         <motion.span
           layout
           aria-live="polite"

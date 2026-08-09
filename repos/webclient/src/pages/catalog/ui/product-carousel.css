@@ -35,3 +35,28 @@
     transform 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
     opacity 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
+
+.catalog-card-ripple {
+  position: absolute;
+  left: var(--ripple-x, 50%);
+  top: var(--ripple-y, 50%);
+  z-index: 0;
+  width: var(--ripple-size, 100%);
+  height: var(--ripple-size, 100%);
+  border-radius: 50%;
+  background-color: rgb(44 111 13 / 0.32);
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 1;
+}
+
+.catalog-card-ripple--active {
+  animation: catalog-card-ripple 480ms cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+@keyframes catalog-card-ripple {
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
