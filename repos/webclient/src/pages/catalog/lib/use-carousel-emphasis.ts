@@ -1,8 +1,8 @@
 import { useEffect, type RefObject } from "react";
 import {
-  gapForScale,
-  MAX_GAP,
+  horizontalPullForScale,
   opacityForDot,
+  opacityForScale,
   scaleForDot,
   scaleForProgress,
 } from "./carousel-scale";
@@ -24,32 +24,27 @@ export function useCarouselEmphasis(
       );
       if (cards.length === 0) return;
 
+      const scrollerStyle = getComputedStyle(scroller);
       const paddingLeft =
-        Number.parseFloat(getComputedStyle(scroller).paddingLeft) || 0;
+        Number.parseFloat(scrollerStyle.paddingLeft) || 0;
+      const baseGap =
+        Number.parseFloat(scrollerStyle.columnGap || scrollerStyle.gap) || 0;
       const anchor = scroller.scrollLeft + paddingLeft;
 
-      const stride =
-        cards.length > 1
-          ? cards[1].offsetLeft - cards[0].offsetLeft
-          : cards[0].offsetWidth;
+      const cardWidth = cards[0].offsetWidth;
+      const stride = cardWidth + baseGap;
 
       if (stride <= 0) return;
 
       const dotEls = Array.from(dots.children) as HTMLElement[];
 
       cards.forEach((card, index) => {
-        const visual = card.querySelector<HTMLElement>("[data-carousel-visual]");
-        if (!visual) return;
-
         const progress = (card.offsetLeft - anchor) / stride;
         const scale = scaleForProgress(progress);
-        const gap = gapForScale(scale);
-        const compress = (MAX_GAP - gap) / 2;
-        const translateX =
-          progress === 0 ? 0 : compress * (progress > 0 ? -1 : 1);
-
-        visual.style.setProperty("--carousel-scale", String(scale));
-        visual.style.transform = `scale(${scale}) translateX(${translateX}px)`;
+        const pull = horizontalPullForScale(scale, cardWidth, baseGap);
+        const translateX = -progress * pull;
+        card.style.transform = `translateX(${translateX}px) scale(${scale})`;
+        card.style.opacity = String(opacityForScale(scale));
 
         const dot = dotEls[index];
         if (!dot) return;
