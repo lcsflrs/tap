@@ -1,5 +1,6 @@
 import { CartFab } from "@/features/cart";
 import { useCatalogStore } from "@/entities/product/model/catalog.store";
+import { CatalogBottomChrome } from "./CatalogBottomChrome";
 import { ProductCarousel } from "./ProductCarousel";
 
 type CatalogPageProps = {
@@ -13,7 +14,7 @@ export function CatalogPage({ id }: CatalogPageProps) {
   const products = useCatalogStore((s) => s.products);
 
   return (
-    <div className="flex flex-col gap-4 py-4">
+    <div className="flex flex-col gap-4 py-4 pb-24">
       {categories.map((category, index) => {
         const items = products.filter(
           (product) => product.categoryId === category.id,
@@ -31,6 +32,7 @@ export function CatalogPage({ id }: CatalogPageProps) {
         );
       })}
       <CartFab />
+      <CatalogBottomChrome />
     </div>
   );
 }

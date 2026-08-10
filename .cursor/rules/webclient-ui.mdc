@@ -1,0 +1,36 @@
+---
+description: Gotchas de UI do webclient Vite (overlay, títulos, brand, carrinho)
+globs: repos/webclient/**/*.{tsx,ts,css}
+alwaysApply: false
+---
+
+# Webclient UI — padrões aprendidos
+
+Doc completo: `repos/webclient/docs/frontend/aprendizados-catalogo.md`.
+
+## Overlay de sheet/modal
+
+- Usar `div` (`role="presentation"`), **não** `button`.
+- Fundo escuro explícito: `bg-black/60` (evitar `/40` em button — parece claro).
+- Painel do sheet: `bg-white`; overlay atrás, sheet com `z` acima.
+
+## Títulos
+
+`index.css` estiliza `h1`/`h2` com `color: var(--text-h)` e tipografia própria. Para títulos de seção do catálogo, preferir classe dedicada (ex. `.catalog-carousel-title`) em vez de lutar com utilitários no `h2`.
+
+## Brand
+
+Cor principal: `#b85cfa` → `--brand`, utilities `bg-brand` / `text-brand`.
+
+## Carrinho
+
+- Estado: Zustand em `features/cart/model/cart.store.ts`.
+- Preços string `R$5,50` → `features/cart/lib/money.ts`.
+- FAB some com sheet aberto; fecha com overlay, Esc ou carrinho vazio.
+
+## Ordem do backlog imediato
+
+1. CTA do sheet → criar pedido  
+2. Feedback / monitor  
+3. Ordenar produtos por histórico de compra (legado: `purchaseHistory`)  
+4. Auth + pagamento (P0)

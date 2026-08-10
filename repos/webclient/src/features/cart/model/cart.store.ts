@@ -3,15 +3,19 @@ import type { CartLine } from "./types";
 
 type CartState = {
   items: Record<string, CartLine>;
+  isOpen: boolean;
   add: (productId: string) => void;
   subtract: (productId: string) => void;
   remove: (productId: string) => void;
   clear: () => void;
   quantityOf: (productId: string) => number;
+  openCart: () => void;
+  closeCart: () => void;
 };
 
 export const useCartStore = create<CartState>((set, get) => ({
   items: {},
+  isOpen: false,
 
   add: (productId) =>
     set((state) => {
@@ -50,7 +54,10 @@ export const useCartStore = create<CartState>((set, get) => ({
       return { items: rest };
     }),
 
-  clear: () => set({ items: {} }),
+  clear: () => set({ items: {}, isOpen: false }),
 
   quantityOf: (productId) => get().items[productId]?.quantity ?? 0,
+
+  openCart: () => set({ isOpen: true }),
+  closeCart: () => set({ isOpen: false }),
 }));

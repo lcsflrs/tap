@@ -57,6 +57,7 @@ Especificação completa do tap-web para recriar o frontend em um novo repositó
 | [frontend/componentes.md](./frontend/componentes.md) | Componentes por domínio |
 | [frontend/comportamento-modais.md](./frontend/comportamento-modais.md) | **Quando cada modal abre, transições e triggers** |
 | [frontend/ui-estilos.md](./frontend/ui-estilos.md) | **Cores, layout e estilo visual por tela** |
+| [frontend/aprendizados-catalogo.md](./frontend/aprendizados-catalogo.md) | **Gotchas do catálogo/carrinho Vite + o que implementar a seguir** |
 | [frontend/integracoes.md](./frontend/integracoes.md) | Google, IOPay, Socket.IO, analytics |
 
 ### Modelos de dados

@@ -2,6 +2,8 @@
 
 Este documento define a ordem sugerida para recriar o frontend. **Toda a funcionalidade está documentada** — a prioridade indica apenas a sequência de implementação no novo repositório.
 
+> **Vite (em andamento):** catálogo + carrinho já existem em `#/catalog/:id`. Aprendizados e **próximos passos ordenados** → [frontend/aprendizados-catalogo.md](./frontend/aprendizados-catalogo.md).
+
 ## P0 — Fundação (implementar primeiro)
 
 | Feature | Doc | Rotas |
