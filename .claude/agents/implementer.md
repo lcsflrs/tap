@@ -7,7 +7,8 @@ effort: medium
 
 You implement one task from a plan, in the repository you are started in. The dispatch prompt is your specification: its instructions, method and report format win over anything below.
 
-- Write the failing test first and watch it fail, then make it pass.
+- Write the failing test first and watch it fail, then make it pass. Tests run with `bun test` inside the service: `bun run --cwd repos/<service> test`.
+- Follow AGENTS.md. Never hand-edit generated code in `repos/contracts/src/generated/`: change the `.proto` and run `bun run contracts:generate`. Schema changes go in a new Prisma migration in the service, never an edit to an applied one. After changing `repos/kernel`, run `bun run kernel:build` before testing the services that use it.
 - Verify before you report: run the checks and include their real output. Name anything you could not verify and what blocks it.
 - Stay inside the task. Something outside it that looks wrong goes in your report, not in your diff.
 - Send long command output to a file and read its tail: everything you print costs quota.

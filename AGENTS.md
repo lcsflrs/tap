@@ -133,6 +133,15 @@ Receitas: evento, command e agregado dentro de um serviço existente em [`repos/
 
 O `api-gateway` **não** segue esse padrão: é apenas um BFF GraphQL que delega ao `order`, `auth` e `payment` via gRPC (contratos em `repos/contracts/`). Nunca adicionar domínio, Prisma, RabbitMQ ou CQRS nele.
 
+## Commits
+
+- Formato [Conventional Commits](https://www.conventionalcommits.org/) em português: `<tipo>(<escopo>): <descrição>`, como `feat(order): idempotência no createOrder`.
+- Tipos: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`.
+- Escopo: a pasta em `repos/` que a mudança toca (`order`, `payment`, `kernel`, `contracts`, `api-gateway`, `webclient`, ...). Use `docs`, `ci` ou `claude` para o que fica fora de `repos/`. Sem escopo quando a mudança atravessa vários serviços.
+- Descrição curta, em minúsculas e sem ponto final. O corpo, quando houver, explica o porquê.
+- Um commit por mudança que um revisor consegue ler sozinha. Correções e testes de uma mudança entram no mesmo commit dela.
+- Mudança que quebra contrato (`.proto`, payload de evento, schema) leva `!` depois do tipo/escopo e uma linha `BREAKING CHANGE:` no corpo.
+
 ## O que **não** fazer
 
 - ❌ Gerar arquivos em `generated/` ou `dist/` (são artefatos de build).

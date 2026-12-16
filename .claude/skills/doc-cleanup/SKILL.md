@@ -17,10 +17,12 @@ to commit.
 Enumerate every in-scope `*.md` file, excluding generated, dependency, VCS, and
 user-excluded paths. Record each file's line count and role:
 
-- **entry**: `AGENTS.md`, `CLAUDE.md`, or equivalent
+- **entry**: `AGENTS.md`, `CLAUDE.md`, or equivalent. In Tap, also the Cursor rules in `.cursor/rules/*.mdc` and the skills in `.claude/skills/` and `.cursor/skills/`: agents read them every time
 - **required**: an entry doc instructs agents to read it
 - **reference**: consulted conditionally
 - **historical**: retained for lookup, not current guidance
+
+In Tap, `repos/order/docs/` is the canonical docset for code patterns; `repos/realtime/docs/` and `repos/inventory/docs/` should only describe what diverges from it. ADRs in `docs/adr/` are decisions, not live guidance: never rewrite an accepted ADR, mark it superseded and point to the newer one. Done backlog stories in `docs/backlog/` are historical.
 
 Follow the reading pointers in every entry doc. Weight findings by reading
 frequency: rot in required reading costs more than rot in an archive.

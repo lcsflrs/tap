@@ -1,7 +1,7 @@
 ---
 name: dev-workflow
 description: Use when the developer starts or resumes a development task that will change code (a feature, bugfix or refactor), in any wording ("work on this task", "implement X", "fix this bug", "do issue #12", "build this"), or types /dev-workflow. Not for questions, investigations, code reviews, support analysis, or a one-line edit the developer dictates exactly.
-argument-hint: "[task description, issue number, or 'resume <slug>']"
+argument-hint: "[task description, backlog story (US-NN), issue number, or 'resume <slug>']"
 ---
 
 # Dev Workflow
@@ -10,9 +10,13 @@ Task: $ARGUMENTS
 
 The developer's attention is spent once, at the start. **Talk** with them until nothing only they can answer is open, get one go, then **Run** alone to a **Handover**.
 
+Write everything the developer reads in Brazilian Portuguese: messages, the Brief, the Handover, docs and commit messages. These instructions stay in English.
+
 This skill is the developer's own instruction. Where a Superpowers skill says to wait for the human, pick a model or save a doc somewhere else, the Run section decides.
 
 The task's files (`context.md`, `decisions.md`, the plan) live in `<notes>/work/<slug>/` when the project names a notes folder, otherwise in `.superpowers/dev-workflow/<slug>/` in the worktree, created with a `.gitignore` holding `*` so nothing in it is committed. Resuming a task: read `context.md` and `decisions.md` first, then continue from the step they show.
+
+A task named as a backlog story (`US-NN`) starts from `docs/backlog/US-NN-*.md`: its acceptance criteria are the first draft of "Verified by".
 
 ## Quota
 
@@ -43,7 +47,7 @@ A duplicate order.payment-requested debits the wallet only once (85, read: the p
 
 Talk replaces the conversation of superpowers:brainstorming. Do not invoke that skill for this task.
 
-1. **Find before you ask.** Read the task, the code, the data and the logs. Facts are yours to find.
+1. **Find before you ask.** Read the task, the code, the data and the logs. Facts are yours to find. In Tap that includes `AGENTS.md`, the ADRs in `docs/adr/`, `docs/servicos-e-eventos.md` for who emits and consumes each event, and the canonical docset in `repos/order/docs/`.
 2. **List the unknowns.** Before proposing anything, list what you would need to know to build this that nobody has told you. Sort every item into one pile:
 
    | Pile | What goes in | What the developer sees |
@@ -89,12 +93,12 @@ A third dispatch, a `reviewer` on the fix diff, is added only when the review of
 
 | Step | How | Size |
 |---|---|---|
-| 1. Design | Write what a builder could plan from without the developer: intent, goals and non-goals, constraints, the approach and the rejected alternative, each decision and whose it was. It is the `## Design` section after the plan header | standard, large |
+| 1. Design | Write what a builder could plan from without the developer: intent, goals and non-goals, constraints, the approach and the rejected alternative, each decision and whose it was. For every new or changed event, command or saga step, name the producer, the consumers, how each consumer dedupes by `eventId`, the compensation if a later step fails, and what happens when the broker is down, the message arrives twice or out of order, or the saga times out. A decision that changes the architecture gets a new ADR in `docs/adr/`; a pattern that diverges from `repos/order/docs/` updates that docset first (AGENTS.md). It is the `## Design` section after the plan header | standard, large |
 | 2. Plan | superpowers:writing-plans | standard, large |
 | 3. Review the plan | One `reviewer` agent on the one file. Fix what it finds | standard, large |
 | 4. Implement | Yourself. Small: superpowers:test-driven-development. Standard and large: superpowers:executing-plans, whose ledger makes the run resumable | all |
 | 5. Review the whole change | The repo's pre-PR review skill if its AGENTS.md names one. Then small: one `reviewer` on the diff. Standard and large: the `final-reviewer`, as the Final Review of executing-plans. Fix Critical and Important findings yourself in one pass, each with a test that failed first, then one `reviewer` on the fix diff only | all |
-| 6. Verify | Make the history follow the commit rules in AGENTS.md: one commit per distinct change a reviewer can read alone (a config switch, a removal, a separate fix), each fix or test squashed into the commit it fixes. Never squash distinct changes into one. On intermediate commits run only the fast tests (no builds or boots). Run the full build and boot on the final commit, and skip them when its tree equals the already-verified tree. Then run superpowers:verification-before-completion on the result | all |
+| 6. Verify | Make the history follow the commit rules in AGENTS.md: one commit per distinct change a reviewer can read alone (a config switch, a removal, a separate fix), each fix or test squashed into the commit it fixes. Never squash distinct changes into one. On intermediate commits run only the fast tests: `bun run --cwd repos/<service> test` for each service touched (run `bun run kernel:build` first when `repos/kernel` changed). On the final commit run what CI runs, from the root: `bun run prisma:generate`, `bun run contracts:verify`, `bun run lint`, `bun run typecheck`, `bun run format:check`, `bun run build`, `bun run test`. When the change touches a migration, an event flow or a gRPC contract, also boot it: `bun run dev:up`, `bun run db:migrate`, the touched services, and `bun run smoke:grpc` for contract changes. Skip the final run when its tree equals the already-verified tree. Then run superpowers:verification-before-completion on the result | all |
 | 7. Handover | Read [handover.md](handover.md) now and follow it | all |
 
 Give every reviewer the paths of the Brief, the plan and the decision log, and the exact diff range. Leave `model` and `effort` out of the calls to `implementer`, `reviewer` and `final-reviewer`: the definitions carry them, and a value in the call overrides them.
