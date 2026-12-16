@@ -13,6 +13,12 @@ type CartState = {
   closeCart: () => void;
 };
 
+function withoutItem(items: Record<string, CartLine>, productId: string) {
+  const rest = { ...items };
+  delete rest[productId];
+  return rest;
+}
+
 export const useCartStore = create<CartState>((set, get) => ({
   items: {},
   isOpen: false,
@@ -35,8 +41,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       if (!current) return state;
 
       if (current.quantity <= 1) {
-        const { [productId]: _, ...rest } = state.items;
-        return { items: rest };
+        return { items: withoutItem(state.items, productId) };
       }
 
       return {
@@ -50,8 +55,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   remove: (productId) =>
     set((state) => {
       if (!(productId in state.items)) return state;
-      const { [productId]: _, ...rest } = state.items;
-      return { items: rest };
+      return { items: withoutItem(state.items, productId) };
     }),
 
   clear: () => set({ items: {}, isOpen: false }),
