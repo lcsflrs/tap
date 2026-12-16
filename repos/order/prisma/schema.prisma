@@ -26,12 +26,21 @@ model Order {
   sagaStep      OrderSagaStep    @default(AWAITING_RESERVE)
   failureReason String?
   failurePhase  OrderFailurePhase?
+  /// Chave de idempotência enviada pelo cliente no createOrder.
+  idempotencyKey String?
+  /// SHA-256 do conteúdo do pedido; detecta a mesma chave com outro carrinho.
+  requestHash   String?
+  /// correlationId do fluxo, devolvido quando a mesma chave é repetida.
+  correlationId String?
+  /// Versão para controle otimista de concorrência no update.
+  version       Int              @default(0)
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
   items         OrderItem[]
   domainEvents  OrderDomainEvent[]
 
+  @@unique([customerId, idempotencyKey])
   @@schema("orders")
 }
 

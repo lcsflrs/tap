@@ -20,6 +20,7 @@ export function mapCreateOrderInputToProto(
     customerId: input.customerId,
     shopId: input.shopId,
     installments: input.installments,
+    idempotencyKey: input.idempotencyKey ?? undefined,
     items: input.items.map((item) => ({
       quantity: item.quantity,
       productPriceInCents: item.productPriceInCents,

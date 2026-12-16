@@ -18,6 +18,12 @@ import { OrderSagaStep } from './order-saga-step.enum';
 import { OrderStatus } from './order-status.enum';
 
 export class Order extends AggregateRoot {
+  /**
+   * Versão persistida, usada no controle otimista de concorrência: o update
+   * só grava se a linha ainda estiver nesta versão.
+   */
+  private _version = 0;
+
   constructor(
     id: Id,
     private readonly _customerId: Id,
@@ -84,6 +90,7 @@ export class Order extends AggregateRoot {
       sagaStep?: OrderSagaStep;
       failureReason?: string | null;
       failurePhase?: OrderFailurePhase | null;
+      version?: number;
     },
   ): Order {
     const items = json.items.map((i) => OrderItem.fromJSON(i));
@@ -93,7 +100,7 @@ export class Order extends AggregateRoot {
       Cents.create(0),
     );
 
-    return new Order(
+    const order = new Order(
       new Id(json.id),
       new Id(json.customerId),
       new Id(json.shopId),
@@ -105,6 +112,17 @@ export class Order extends AggregateRoot {
       json.failureReason ?? null,
       json.failurePhase ?? null,
     );
+    order._version = json.version ?? 0;
+    return order;
+  }
+
+  get version(): number {
+    return this._version;
+  }
+
+  /** Chamado pelo repositório depois de um update bem-sucedido. */
+  markPersisted(version: number): void {
+    this._version = version;
   }
 
   pullDomainEvents(): DomainEvent[] {

@@ -3,6 +3,7 @@ import {
   ArgumentsHost,
   BadRequestException,
   Catch,
+  ConflictException,
   ExceptionFilter,
   NotFoundException,
 } from '@nestjs/common';
@@ -28,6 +29,13 @@ export class GrpcExceptionFilter implements ExceptionFilter {
       return throwError(() => ({
         code: status.INVALID_ARGUMENT,
         message: text,
+      }));
+    }
+
+    if (exception instanceof ConflictException) {
+      return throwError(() => ({
+        code: status.ALREADY_EXISTS,
+        message: exception.message,
       }));
     }
 

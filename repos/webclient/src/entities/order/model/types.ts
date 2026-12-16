@@ -25,6 +25,8 @@ export type CreateOrderInput = {
   shopId: number;
   items: OrderItemForm[];
   installments: number;
+  /** UUID por tentativa de cadastro; repetir a chave devolve o mesmo pedido. */
+  idempotencyKey?: string;
 };
 
 export type OrderStatus = "PROCESSING" | "COMPLETED" | "FAILED";

@@ -33,6 +33,9 @@ message CreateOrderRequest {
   int32 shop_id = 2;
   repeated OrderItem items = 3;
   int32 installments = 4;
+  // Chave de idempotência gerada pelo cliente (UUID). Repetir a mesma chave
+  // devolve o pedido já criado em vez de criar outro.
+  optional string idempotency_key = 5;
 }
 
 message CreatedOrderResponse {

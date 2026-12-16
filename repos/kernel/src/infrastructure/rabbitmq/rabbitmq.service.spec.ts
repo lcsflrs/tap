@@ -23,6 +23,7 @@ type CapturedChannel = {
   assertExchange: MockFn;
   assertQueue: MockFn;
   bindQueue: MockFn;
+  prefetch: MockFn;
   consume: MockFn;
   ack: MockFn;
   nack: MockFn;
@@ -40,6 +41,7 @@ const ENV_KEYS = [
   'CONSUMER_RETRY_ENABLED',
   'CONSUMER_RETRY_DELAYS_MS',
   'CONSUMER_RETRY_DELAYS_MS_FAST',
+  'CONSUMER_PREFETCH',
   'RABBITMQ_URL',
 ] as const;
 
@@ -64,6 +66,7 @@ function makeConfirmChannel(): CapturedChannel {
     assertExchange: jest.fn(async () => ({})),
     assertQueue: jest.fn(async () => ({})),
     bindQueue: jest.fn(async () => undefined),
+    prefetch: jest.fn(async () => undefined),
     consume: jest.fn(async () => ({ consumerTag: 'ctag' })),
     ack: jest.fn(),
     nack: jest.fn(),
@@ -375,6 +378,23 @@ describe('RabbitmqService retry / DLQ', () => {
       'fanout',
       { durable: true },
     );
+  });
+
+  it('sets prefetch 10 on the consume channel by default', async () => {
+    delete process.env.CONSUMER_PREFETCH;
+    const { service } = await bootService();
+    const { channel } = await subscribeAndGet(service);
+    expect(channel.prefetch).toHaveBeenCalledWith(10);
+    expect(channel.prefetch.mock.invocationCallOrder[0]).toBeLessThan(
+      channel.consume.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('reads prefetch from CONSUMER_PREFETCH', async () => {
+    process.env.CONSUMER_PREFETCH = '3';
+    const { service } = await bootService();
+    const { channel } = await subscribeAndGet(service);
+    expect(channel.prefetch).toHaveBeenCalledWith(3);
   });
 
   it('logs actionable message on PRECONDITION_FAILED during assertQueue', async () => {

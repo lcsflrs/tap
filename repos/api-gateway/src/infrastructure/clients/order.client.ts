@@ -1,6 +1,7 @@
 import { status } from '@grpc/grpc-js';
 import {
   BadGatewayException,
+  ConflictException,
   GatewayTimeoutException,
   Inject,
   Injectable,
@@ -87,6 +88,9 @@ export class OrderClient implements OnModuleInit {
       }
       if (code === status.DEADLINE_EXCEEDED) {
         return new GatewayTimeoutException('order service timed out');
+      }
+      if (code === status.ALREADY_EXISTS) {
+        return new ConflictException(message);
       }
       if (
         code === status.INVALID_ARGUMENT ||

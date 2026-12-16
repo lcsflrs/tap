@@ -18,6 +18,7 @@ export function mapProtoToCreateOrderInput(
     customerId: req.customerId,
     shopId: req.shopId,
     installments: req.installments,
+    idempotencyKey: req.idempotencyKey || undefined,
     items: (req.items ?? []).map((item) => ({
       quantity: item.quantity,
       productPriceInCents: item.productPriceInCents,

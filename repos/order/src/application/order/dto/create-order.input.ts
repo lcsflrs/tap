@@ -40,4 +40,11 @@ export class CreateOrderInput {
 
   @Field(() => Int)
   installments: number;
+
+  @Field({
+    nullable: true,
+    description:
+      'Chave de idempotência gerada pelo cliente (UUID). Repetir a chave devolve o mesmo pedido.',
+  })
+  idempotencyKey?: string;
 }

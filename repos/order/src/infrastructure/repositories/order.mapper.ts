@@ -41,7 +41,9 @@ export class OrderMapper {
     };
   }
 
-  static toUpdatePersistence(order: Order): Prisma.OrderUpdateInput {
+  static toUpdatePersistence(
+    order: Order,
+  ): Prisma.OrderUpdateManyMutationInput {
     const json = order.toJSON();
 
     return {
@@ -70,6 +72,7 @@ export class OrderMapper {
       sagaStep: row.sagaStep as OrderSagaStep,
       failureReason: row.failureReason,
       failurePhase: row.failurePhase as OrderFailurePhase | null,
+      version: row.version,
     });
   }
 }

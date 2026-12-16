@@ -45,6 +45,7 @@ export type SubscribeOptions = {
 };
 
 const MAX_ERROR_HEADER_LENGTH = 500;
+const DEFAULT_CONSUMER_PREFETCH = 10;
 const RETRY_PUBLISH_FAILURE_BACKOFF_MS = 1000;
 
 @Injectable()
@@ -170,6 +171,9 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
         if (policy) {
           await this.ensureRetryLevels(channel, policy.delaysMs);
         }
+        // Limita mensagens sem ack por canal: sem isso o broker entrega a
+        // fila inteira de uma vez e o handler roda tudo em paralelo.
+        await channel.prefetch(consumerPrefetch());
         await channel.consume(queue, (msg) => {
           if (!msg) return;
           void this.handleDelivery(channel, queue, msg, policy, handler);
@@ -431,6 +435,14 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
         `queues if args also changed), then restart the service.`,
     );
   }
+}
+
+/** `CONSUMER_PREFETCH` (mensagens sem ack por fila), default 10. */
+export function consumerPrefetch(): number {
+  const raw = process.env.CONSUMER_PREFETCH;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_CONSUMER_PREFETCH;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_CONSUMER_PREFETCH;
 }
 
 function attemptOf(headers: Record<string, unknown>): number {

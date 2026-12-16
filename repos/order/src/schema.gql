@@ -4,6 +4,11 @@
 
 input CreateOrderInput {
   customerId: Int!
+
+  """
+  Chave de idempotência gerada pelo cliente (UUID). Repetir a chave devolve o mesmo pedido.
+  """
+  idempotencyKey: String
   installments: Int!
   items: [OrderItemInput!]!
   shopId: Int!

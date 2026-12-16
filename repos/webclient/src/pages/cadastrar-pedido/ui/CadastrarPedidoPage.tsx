@@ -108,7 +108,12 @@ export function CadastrarPedidoPage() {
   async function createOrderOnce(
     payload: OrderFormPayload,
   ): Promise<CreateOrderOnceResult> {
-    const input = mapOrderFormToCreateInput(payload);
+    const input = {
+      ...mapOrderFormToCreateInput(payload),
+      // Uma chave por pedido: se a mutation for reenviada, o backend devolve
+      // o mesmo pedido em vez de criar outro.
+      idempotencyKey: crypto.randomUUID(),
+    };
     try {
       const result = await createOrder({ variables: { input } });
       if (result.error) {
