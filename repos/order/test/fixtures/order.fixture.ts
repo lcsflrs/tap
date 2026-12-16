@@ -1,3 +1,4 @@
+import { expect } from 'bun:test';
 import { Cents, DomainEvent, Id } from '@tap/kernel/domain';
 import { OrderItem } from '../../src/domain/model/order-item.entity';
 import { OrderSagaStep } from '../../src/domain/model/order-saga-step.enum';
