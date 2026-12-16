@@ -115,7 +115,7 @@ bun dev:partner          # sobe o partner em watch mode (porta 4007; gRPC reserv
 bun dev:webclient        # sobe o frontend (Vite)
 ```
 
-O CI roda em `ubuntu-latest` via GitHub Actions (`.github/workflows/ci.yml`) e executa os mesmos gates acima, na ordem: install → prisma:generate → lint → typecheck → prisma:validate → format:check → build → test.
+O CI roda em `ubuntu-latest` via GitHub Actions (`.github/workflows/ci.yml`) e executa os mesmos gates acima, na ordem: install → prisma:generate → contracts:verify → build de `kernel` e `contracts` (os tipos deles saem de `dist/`) → lint → typecheck → prisma:validate → format:check → build → test.
 
 Cada membro também expõe scripts locais (`start:dev`, `build`, `test`, `lint`, `typecheck`) em `repos/<serviço>/package.json`, invocáveis via `bun run --cwd repos/<serviço> <script>`.
 

@@ -26,6 +26,11 @@ jobs:
       - name: Verify contracts codegen (no drift)
         run: bun run contracts:verify
 
+      # @tap/kernel and @tap/contracts expose their types from dist/, which a
+      # clean checkout lacks: build them before lint and typecheck read them.
+      - name: Build shared packages
+        run: bun run kernel:build && bun run --cwd repos/contracts build
+
       - run: bun run lint
 
       - run: bun run typecheck
