@@ -1,5 +1,6 @@
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -107,9 +108,16 @@ mock.module('amqp-connection-manager', () => ({
   }),
 }));
 
-const { RabbitmqService } = await import('./rabbitmq.service');
-const { PoisonMessageError } = await import('./poison-message.error');
-const { EXCHANGE_NAME } = await import('./rabbitmq.service');
+// Loaded after mock.module so the service picks up the mocked connection.
+// beforeAll instead of top-level await: the kernel typechecks as CommonJS.
+let RabbitmqService: typeof import('./rabbitmq.service').RabbitmqService;
+let EXCHANGE_NAME: typeof import('./rabbitmq.service').EXCHANGE_NAME;
+let PoisonMessageError: typeof import('./poison-message.error').PoisonMessageError;
+
+beforeAll(async () => {
+  ({ RabbitmqService, EXCHANGE_NAME } = await import('./rabbitmq.service'));
+  ({ PoisonMessageError } = await import('./poison-message.error'));
+});
 
 function envelope(overrides: Record<string, unknown> = {}) {
   return {
