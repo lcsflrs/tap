@@ -20,7 +20,7 @@ export type DomainEventDelegate = {
     };
   }) => Promise<unknown>;
   findFirst: (args: {
-    where: { aggregateId: string };
+    where: { aggregateType: string; aggregateId: string };
     orderBy: { aggregateVersion: 'desc' };
     select: { aggregateVersion: true };
   }) => Promise<{ aggregateVersion: number } | null>;

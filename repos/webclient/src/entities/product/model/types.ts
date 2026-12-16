@@ -1,11 +1,4 @@
-export type CatalogCategoryId =
-  | "cervejas"
-  | "ice"
-  | "corote"
-  | "destilados"
-  | "energeticos"
-  | "refrigerantes"
-  | "gelo";
+export type CatalogCategoryId = string;
 
 export type CatalogCategory = {
   id: CatalogCategoryId;
@@ -19,4 +12,7 @@ export type CatalogItem = {
   dose: string;
   recipiente: string;
   valor: string;
+  /** Preço em reais (número) — útil para create-order / checkout. */
+  price?: number;
+  productId?: number;
 };

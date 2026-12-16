@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package tap.auth.v1;
+
+enum AuthUserStatus {
+  AUTH_USER_STATUS_UNSPECIFIED = 0;
+  PENDENT = 1;
+  READY = 2;
+}
+
+message RequestEmailOtpRequest {
+  string email = 1;
+  string full_name = 2;
+}
+
+message RequestEmailOtpResponse {
+  bool ok = 1;
+  int32 expires_in_seconds = 2;
+}
+
+message VerifyEmailOtpRequest {
+  string email = 1;
+  string code = 2;
+}
+
+message SignInGoogleRequest {
+  // Access token do Google Identity Services; o auth valida via userinfo.
+  string access_token = 1;
+}
+
+message AuthUser {
+  int32 id = 1;
+  string name = 2;
+  string email = 3;
+  optional string image = 4;
+}
+
+message SignInResponse {
+  string token = 1;
+  AuthUser user = 2;
+  AuthUserStatus status = 3;
+  repeated string pendent = 4;
+  bool has_credit_card = 5;
+}
+
+service AuthService {
+  rpc RequestEmailOtp(RequestEmailOtpRequest) returns (RequestEmailOtpResponse);
+  rpc VerifyEmailOtp(VerifyEmailOtpRequest) returns (SignInResponse);
+  rpc SignInGoogle(SignInGoogleRequest) returns (SignInResponse);
+}

@@ -30,6 +30,46 @@ enum PaymentStatus {
   FAILED
 }
 
+enum DefaultPaymentMethod {
+  CARD
+  BALANCE
+}
+
+model CustomerWallet {
+  id                   String                @id @default(uuid())
+  customerId           Int                   @unique
+  providerCustomerId   String?
+  defaultPaymentMethod DefaultPaymentMethod?
+  defaultCardId        String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  cards                SavedCard[]
+}
+
+model SavedCard {
+  id              String         @id @default(uuid())
+  walletId        String
+  wallet          CustomerWallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  provider        String         @default("iopay")
+  providerCardId  String
+  cardToken       String
+  first4Digits    String
+  last4Digits     String
+  brand           String
+  expirationMonth String
+  expirationYear  String
+  holderName               String
+  authenticated            Boolean @default(false)
+  authenticationAttempts   Int       @default(0)
+  blocked                  Boolean   @default(false)
+  authenticationExpiresAt  DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@unique([walletId, provider, providerCardId])
+  @@index([walletId])
+}
+
 // -----------------------------------------------
 // Domain Event Stream (append-only, replay / sourcing)
 // -----------------------------------------------

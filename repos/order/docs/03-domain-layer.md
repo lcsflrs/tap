@@ -182,6 +182,6 @@ export abstract class OrderRepository {
 Ambos seguem o mesmo padrão: classe `abstract` declarando o contrato; input como `type` exportado; implementações em `infrastructure/`.
 
 - `Outbox.enqueue(input)` — enfileira o envelope na mesma transação.
-- `DomainEventStore.append(input)` / `.nextVersion(aggregateId)` — stream append-only.
+- `DomainEventStore.append(input)` / `.nextVersion(aggregateType, aggregateId)` — stream append-only.
 
-A unicidade por agregado é garantida por constraint `(aggregateType, aggregateId, aggregateVersion)` no banco, **não** no código.
+A unicidade por agregado é garantida por constraint `(aggregateType, aggregateId, aggregateVersion)` no banco, **não** no código. Schemas legados com um único tipo de aggregate podem manter a constraint equivalente `(aggregateId, aggregateVersion)`.

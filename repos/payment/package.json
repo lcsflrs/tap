@@ -21,7 +21,10 @@
     "test:watch": "bun test --watch"
   },
   "dependencies": {
+    "@tap/contracts": "workspace:*",
     "@tap/kernel": "workspace:*",
+    "@grpc/grpc-js": "^1.12.6",
+    "@grpc/proto-loader": "^0.7.15",
     "@apollo/server": "^5.5.0",
     "@as-integrations/express5": "^1.1.2",
     "@nestjs-cls/transactional": "^3.2.0",

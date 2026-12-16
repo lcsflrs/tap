@@ -30,7 +30,7 @@ Cor principal: `#b85cfa` → `--brand`, utilities `bg-brand` / `text-brand`.
 
 ## Ordem do backlog imediato
 
-1. CTA do sheet → criar pedido  
-2. Feedback / monitor  
-3. Ordenar produtos por histórico de compra (legado: `purchaseHistory`)  
-4. Auth + pagamento (P0)
+1. Ordenar produtos por `purchaseHistory`  
+2. Página wallet (`#/store/wallet`)  
+3. QR PIX visual no add-balance  
+4. Preview visual do cartão no add-card

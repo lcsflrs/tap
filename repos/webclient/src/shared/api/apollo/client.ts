@@ -4,6 +4,28 @@ import { getMainDefinition } from "@apollo/client/utilities";
 import { createClient } from "graphql-ws";
 import { env } from "@/shared/config/env";
 
+const AUTH_SESSION_KEY = "tap-auth-session";
+
+let memoryAuthToken: string | null = null;
+
+export function setApolloAuthToken(token: string | null): void {
+  memoryAuthToken = token;
+}
+
+function readAuthToken(): string | null {
+  if (memoryAuthToken) return memoryAuthToken;
+  try {
+    const raw = localStorage.getItem(AUTH_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      state?: { session?: { token?: string } };
+    };
+    return parsed.state?.session?.token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * O webclient fala com **dois** servidores GraphQL distintos, com schemas
  * disjuntos:
@@ -35,6 +57,12 @@ export function createApolloClient(): ApolloClient {
   const httpLink = new HttpLink({
     uri: env.apiGatewayHttpUrl,
     credentials: "omit",
+    fetch: (uri, options) => {
+      const headers = new Headers(options?.headers);
+      const token = readAuthToken();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      return fetch(uri, { ...options, headers });
+    },
   });
 
   const wsLink = new GraphQLWsLink(

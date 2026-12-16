@@ -5,17 +5,23 @@ alwaysApply: true
 
 # Eventos no tap-eda — overview
 
-Monorepo com 4 serviços NestJS independentes. `order`, `payment` e `inventory`
-são os serviços de domínio e seguem **o mesmo padrão canônico** de eventos.
+Monorepo com serviços NestJS independentes. `order`, `payment` e `inventory`
+são os serviços de domínio da saga e seguem **o mesmo padrão canônico** de
+eventos. `auth` é identity síncrono (ADR-007) — sem outbox/RabbitMQ no v1.
+`payment` também expõe wallet síncrono via gRPC (ADR-008), sem outbox nesse caminho.
+`partner` é o write-model híbrido de Operation + Bar (ADR-009), fora da saga de Order.
 
 ## Serviços e responsabilidades
 
 | Serviço       | Porta | Schema PG     | Papel |
 |---------------|-------|---------------|-------|
-| `api-gateway` | 4001  | —             | BFF puro. Delegate para `order` via gRPC (`ORDER_GRPC_URL`, :50052). Sem lógica de domínio nem acesso direto a BD/RabbitMQ. |
+| `api-gateway` | 4001  | —             | BFF puro. Delega ao `order` (`ORDER_GRPC_URL`, :50052), `auth` (`AUTH_GRPC_URL`, :50053) e `payment` (`PAYMENT_GRPC_URL`, :50054). Sem domínio/BD/broker. |
 | `order`       | 4002  | `orders`      | **Orquestrador da saga.** Cria o pedido, emite comandos de integração e reage aos fatos dos participantes. |
-| `payment`     | 4003  | `payment`     | Consome `order.payment-requested`, aprova pagamento e emite `payment.approved` / `payment.failed`. |
+| `payment`     | 4003  | `payment`     | Saga: consome `order.payment-requested`, emite `payment.approved` / `payment.failed`. Wallet síncrono (gRPC :50054, ADR-008). |
 | `inventory`   | 4004  | `inventory`   | Consome `order.inventory-*-requested`, reserva/confirma/libera estoque e emite fatos correspondentes. |
+| `auth`        | 4006  | `auth`        | Identity síncrono (gRPC :50053). Email OTP + Google. Sem RabbitMQ/outbox (ADR-007). |
+| `partner`     | 4007  | `partner`     | Operation + Bar. Health/GraphQL dev; gRPC reservada :50055; fatos próprios via outbox; fora da saga de Order (ADR-009). |
+| `realtime`    | 4005  | —             | Fan-out de eventos para o webclient. |
 
 ## Fluxo orquestrado (SAGA)
 
@@ -46,7 +52,7 @@ mesma transação** que o append no event store e o enqueue no outbox.
 
 - **Exchange**: topic `tap-eda.events` (durable). Arquivo: `@tap/kernel` → `infrastructure/rabbitmq/rabbitmq.service.ts`.
 - **Routing keys** = `eventType` do envelope, declaradas em `src/domain/events/routing-keys.ts` de cada serviço.
-- **gRPC** (`api-gateway` ↔ `order`): contratos em `@tap/contracts/order/v1`, gerados de `repos/contracts/proto/order/v1/order.proto`. Os tipos em `repos/contracts/src/generated/` são artefato de build — nunca editar à mão.
+- **gRPC** (`api-gateway` ↔ `order` / `auth` / `payment`): contratos em `@tap/contracts`, gerados de `repos/contracts/proto/`. Os tipos em `repos/contracts/src/generated/` são artefato de build — nunca editar à mão.
 - **Envelope canônico** (`@tap/kernel/application/@shared/domain-event.envelope.ts`):
   ```ts
   type DomainEventEnvelope<T> = {
@@ -54,7 +60,7 @@ mesma transação** que o append no event store e o enqueue no outbox.
     eventType: string;          // ex.: 'order.created'
     eventVersion: number;       // começa em 1; incrementa em breaking changes
     occurredAt: string;         // ISO
-    producer: string;           // 'order-service' | 'payment-service' | 'inventory-service'
+    producer: string;           // 'order-service' | 'payment-service' | 'inventory-service' | 'partner-service'
     correlationId: string;      // propagado ponta-a-ponta por todo o fluxo
     causationId?: string;       // eventId que causou este (vem do consumer)
     payload: T;
@@ -112,7 +118,7 @@ src/
 
 ## Fronteira kernel / serviço
 
-- **Importe, não copie.** Todo scaffolding EDA vem de `@tap/kernel/{domain,application,infrastructure}`; todo contrato gRPC vem de `@tap/contracts/order/v1`.
+- **Importe, não copie.** Todo scaffolding EDA vem de `@tap/kernel/{domain,application,infrastructure}`; todo contrato gRPC vem de `@tap/contracts`.
 - **É sempre local:** agregados e enums de contexto, `routing-keys.ts`, `*.event.ts` / `*.payload.ts`, portas e adapters de repositório, handlers, consumers e o wiring (`prisma-kernel.module.ts`, `infrastructure.module.ts`).
 - Um arquivo novo em `src/**/@shared/` de um serviço é sinal de duplicação do kernel.
 - Divergir do padrão exige registro prévio: docset (`repos/order/docs/`) para padrão de código, ADR (`docs/adr/`) para decisão arquitetural.

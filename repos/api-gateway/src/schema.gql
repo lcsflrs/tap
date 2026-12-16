@@ -2,6 +2,44 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+input AddCreditCardInput {
+  cardBrand: String!
+  cardToken: String!
+  expirationMonth: String!
+  expirationYear: String!
+  first4Digits: String
+  holderName: String!
+  last4Digits: String!
+  phoneNumber: String
+  provider: String
+  providerCardId: String!
+  taxpayerId: String!
+}
+
+type AuthUser {
+  email: String!
+  id: Int!
+  image: String
+  name: String!
+}
+
+"""Status do cadastro do usuário autenticado"""
+enum AuthUserStatus {
+  PENDENT
+  READY
+}
+
+input AuthenticateCardInput {
+  cardId: String!
+  centsAmount: Int!
+}
+
+type CardTokenizationSession {
+  accessToken: String!
+  expiresInSeconds: Int!
+  tokenizeUrl: String!
+}
+
 input CreateOrderInput {
   customerId: Int!
   installments: Int!
@@ -17,10 +55,34 @@ type CreatedOrder {
   totalInCents: Int!
 }
 
+type CreditCard {
+  authenticated: Boolean!
+  cardBrand: String!
+  cardId: String!
+  cardToken: String!
+  expirationMonth: String!
+  expirationYear: String!
+  first4Digits: String!
+  holderName: String!
+  id: String!
+  last4Digits: String!
+}
+
+type CreditCardsPayload {
+  creditCards: [CreditCard!]!
+  defaultCardId: String
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
 scalar DateTime
+
+"""Método de pagamento padrão do cliente"""
+enum DefaultPaymentMethod {
+  BALANCE
+  CARD
+}
 
 type EventLogEntry {
   causationId: String
@@ -70,8 +132,26 @@ type HealthDependency {
 }
 
 type Mutation {
+  """Cadastra cartão já tokenizado (delega ao payment)"""
+  addCreditCard(input: AddCreditCardInput!): CreditCard!
+
+  """Marca o cartão como autenticado (stub no v1)"""
+  authenticateCard(input: AuthenticateCardInput!): [CreditCard!]!
+
   """Delega a criação do pedido ao serviço order, que publica order.created"""
   createOrder(input: CreateOrderInput!): CreatedOrder!
+
+  """Solicita código OTP por email (delega ao auth)"""
+  requestEmailOtp(input: RequestEmailOtpInput!): RequestEmailOtpPayload!
+
+  """Define método de pagamento padrão (cartão ou saldo)"""
+  setDefaultPaymentMethod(input: SetDefaultPaymentMethodInput!): SetDefaultPaymentMethodPayload!
+
+  """Login Google via access token (delega ao auth)"""
+  signInGoogle(input: SignInGoogleInput!): SignInPayload!
+
+  """Verifica OTP e devolve sessão JWT"""
+  verifyEmailOtp(input: VerifyEmailOtpInput!): SignInPayload!
 }
 
 enum OrderFailurePhase {
@@ -101,6 +181,15 @@ enum OrderStatus {
 }
 
 type Query {
+  """Special-token IOPay do seller para o browser tokenizar o cartão"""
+  cardTokenizationSession: CardTokenizationSession!
+
+  """Lista cartões salvos do cliente autenticado"""
+  creditCards: CreditCardsPayload!
+
+  """Cartão padrão do cliente, se houver"""
+  defaultCreditCard: CreditCard
+
   """
   Lista eventos do fluxo em ordem cronológica, delegando ao serviço order
   """
@@ -111,6 +200,29 @@ type Query {
 
   """Delega busca de pedido ao order"""
   orderById(id: String!): OrderModel!
+
+  """Saldo (v1 = 0) e preferência de pagamento"""
+  walletInfo: WalletInfo!
+}
+
+input RequestEmailOtpInput {
+  email: String!
+  fullName: String!
+}
+
+type RequestEmailOtpPayload {
+  expiresInSeconds: Int!
+  ok: Boolean!
+}
+
+input SetDefaultPaymentMethodInput {
+  cardId: String
+  paymentMethod: DefaultPaymentMethod!
+}
+
+type SetDefaultPaymentMethodPayload {
+  defaultCardId: String
+  paymentMethod: DefaultPaymentMethod!
 }
 
 input ShopProductInput {
@@ -118,4 +230,27 @@ input ShopProductInput {
   name: String!
   priceInCents: Int!
   shopId: Int!
+}
+
+input SignInGoogleInput {
+  """Access token do Google Identity Services"""
+  accessToken: String!
+}
+
+type SignInPayload {
+  hasCreditCard: Boolean!
+  pendent: [String!]!
+  status: AuthUserStatus!
+  token: String!
+  user: AuthUser!
+}
+
+input VerifyEmailOtpInput {
+  code: String!
+  email: String!
+}
+
+type WalletInfo {
+  balanceInCents: Int!
+  defaultPaymentMethod: DefaultPaymentMethod
 }

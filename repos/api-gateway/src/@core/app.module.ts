@@ -13,6 +13,7 @@ import { HealthResolver } from './health.resolver';
       driver: ApolloDriver,
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
+      context: ({ req }: { req: unknown }) => ({ req }),
     }),
     EntrypointModule,
   ],

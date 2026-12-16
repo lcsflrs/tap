@@ -1,0 +1,27 @@
+---
+description: Vocabulário e gate do futuro serviço partner (Partner, Operation, Ticketing, Bar, Ficha vs Order). Use when working on partner, festa, ingresso, ficha, loja, ou ao criar repos/partner.
+alwaysApply: false
+---
+
+# Partner — vocabulário e gate
+
+Catálogo de regras: `docs/partner/catalogo-regras.md`.
+Investigação (sem código): skill `partner-business-rules`.
+
+## Gate de implementação
+
+Não criar `repos/partner`, proto `tap.partner.v1`, schema Prisma nem ADR de implementação enquanto o catálogo não tiver `Status: validado` no topo.
+
+Se o status for outro e a tarefa for “criar o serviço”: parar, apontar o catálogo, seguir a skill de investigação.
+
+## Nomes
+
+| Usar | Não usar como agregado |
+|---|---|
+| Partner, Operation (`EVENT` \| `ESTABLISHMENT`), Ticketing, Ticket, Bar, Ficha, Order | Store, Shop, Venue, Party, Tab, Merchant, Tenant, Ingress, Seller |
+
+Seller = só adapter IOPay (`io_seller_id`). Loja antiga = Operation ESTABLISHMENT + Bar.
+
+Ficha = QR antes da cobrança. Order de ficha nasce na **leitura**. Ingresso já nasce como Order. Saga Reserve → Pay → Confirm fica no `order`; estoque do Bar no `inventory`; lote no Ticketing.
+
+`partner` não cobra, não orquestra saga, não guarda catálogo de produtos.

@@ -342,7 +342,7 @@ No `order`, os handlers de saga extraem esse bloco para o helper local `src/appl
 - ❌ Nenhum binding, exchange ou fila declarados à mão: `rabbitmq.subscribe(queue, routingKeys, handler)` faz assert de fila e binding.
 - ❌ Nenhum `rabbitmq.publish(...)` no lado produtor. Publicar é trabalho exclusivo do outbox worker.
 - ❌ Nenhum arquivo em `src/**/@shared/` do serviço.
-- ❌ Nenhuma entrada no `.proto`: eventos de integração são assíncronos e viajam como JSON no envelope. `@tap/contracts` é só para o gRPC síncrono `api-gateway` ↔ `order`.
+- ❌ Nenhuma entrada no `.proto`: eventos de integração são assíncronos e viajam como JSON no envelope. `@tap/contracts` é só para o gRPC síncrono (`api-gateway` ↔ `order` / `auth` / `payment`).
 
 ---
 

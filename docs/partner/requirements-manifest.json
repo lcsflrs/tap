@@ -1,0 +1,1231 @@
+{
+  "manifest_version": "1.0.0",
+  "source_catalog": "docs/partner/catalogo-regras.md",
+  "source_status": "validado",
+  "generated_for_role": "Requirements Curator",
+  "unknown_marker": "UNKNOWN",
+  "controlled_values": {
+    "requirement_types": ["invariant", "behavior", "constraint", "relationship", "integration_contract", "legacy_behavior", "bug", "explicitly_rejected_behavior"],
+    "belongs_to_current_slice": [true, false, "UNKNOWN"],
+    "decision_status": ["ACCEPTED", "ACCEPTED_NEGATIVE_REQUIREMENT", "ACCEPTED_RELATIONSHIP_REJECTED_STORAGE", "ACCEPTED_TARGET_FIX", "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION", "ACCEPTED_WITH_EXTERNAL_OWNERSHIP", "ACCEPTED_WITH_LEGACY_GAP_NOT_PROMOTED", "ACCEPTED_WITH_UNKNOWN_DETAIL", "DEFERRED", "EXTERNAL_CONTEXT", "OUT_OF_SCOPE_OR_DEFERRED", "REJECTED", "REJECTED_BUG", "REJECTED_FOR_CONTEXT", "UNKNOWN"]
+  },
+  "current_slice": {
+    "id": "operation_bar_v1",
+    "label": "Operation + Bar, com ESTABLISHMENT primeiro",
+    "rule_refs": ["R-010", "R-020", "R-021", "R-071", "R-110", "R-113", "R-115"]
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "title": "Partner é o Owner (pessoa física contratante)",
+      "canonical_decision": "O Owner legado corresponde ao Partner, pessoa física contratante; no onboarding o contratante é persistido quando o CPF ainda não existe e o fluxo emite OWNER_REGISTERED.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["behavior", "relationship", "integration_contract"],
+      "depends_on": [],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE",
+      "evidence": {"rule_refs": ["R-001"], "source": "owner.model.ts e POST /sales/create-owner", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-002",
+      "title": "CPF do Partner é único",
+      "canonical_decision": "A criação de Partner deve ser recusada quando já existir Partner com o mesmo CPF.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["invariant", "constraint"],
+      "depends_on": ["R-001"],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE",
+      "evidence": {"rule_refs": ["R-001", "R-002"], "source": "create-owner.usecase.ts: findOne por document e AlreadyExistsError", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-003",
+      "title": "Login do Partner nasce no onboarding",
+      "canonical_decision": "Fica no Partner somente o vínculo com a identidade; criação, reutilização e credenciais de AccessUser, inclusive a senha igual ao CPF observada no legado, pertencem a auth.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["relationship", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-001", "R-090"],
+      "external_bounded_contexts": ["auth"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE_PARTIAL",
+      "evidence": {"rule_refs": ["R-001", "R-003", "R-090"], "source": "create-owner.usecase.ts: cria ou reutiliza AccessUser por email", "catalog_decision": "fica o vínculo; credencial = auth"}
+    },
+    {
+      "id": "R-004",
+      "title": "Owner inativo não recebe Store",
+      "canonical_decision": "Partner inativo não pode receber cadastro comercial/Seller no fluxo de onboarding.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["invariant", "constraint"],
+      "depends_on": ["R-001", "R-007", "R-111"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE",
+      "evidence": {"rule_refs": ["R-001", "R-004", "R-007", "R-111"], "source": "owner.entity.ts addStore: Owner is not active", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-005",
+      "title": "No máximo uma unidade PF por Partner",
+      "canonical_decision": "O limite legado de uma unidade PF por Partner não deve ser reproduzido; um Partner pode ter múltiplos Sellers.",
+      "decision_status": "REJECTED",
+      "bounded_context": "partner",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-111"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-005", "R-111"], "source": "owner.entity.ts addStore limitava Store PF", "catalog_decision": "não fica; N Sellers"}
+    },
+    {
+      "id": "R-006",
+      "title": "CNPJ único na unidade PJ",
+      "canonical_decision": "O CNPJ deve ser único globalmente entre Sellers; um Partner pode ter vários CNPJs distintos.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["invariant", "constraint", "integration_contract"],
+      "depends_on": ["R-111"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE",
+      "evidence": {"rule_refs": ["R-006", "R-111"], "source": "create-store-pj.usecase.ts e owner.entity.ts", "catalog_decision": "fica; CNPJ único global entre Sellers"}
+    },
+    {
+      "id": "R-007",
+      "title": "PF vs PJ é all-or-nothing no domínio",
+      "canonical_decision": "O cadastro fiscal do Seller é PF sem bloco PJ ou PJ com bloco de negócio completo; nome tem 2..120 caracteres. MCC e statementDescriptor pertencem ao adapter de payment. Esse cadastro não define uma Operation ou um agregado Store.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["invariant", "constraint", "integration_contract"],
+      "depends_on": ["R-006", "R-022", "R-111"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE_PARTIAL",
+      "evidence": {"rule_refs": ["R-006", "R-007", "R-022", "R-111"], "source": "store.entity.ts validate/isPF/isPJ", "catalog_decision": "fica no Seller, não em Store"}
+    },
+    {
+      "id": "R-008",
+      "title": "Seller IOPay vive na Store, não no Partner",
+      "canonical_decision": "No alvo, o Partner mantém a lista de Sellers, cada Operation escolhe um sellerId e o Bar herda o Seller da Operation dona; criar o Seller IOPay é responsabilidade de payment e sua falha não desfazia o cadastro local no legado.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["relationship", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-111", "R-113"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE_PARTIAL",
+      "evidence": {"rule_refs": ["R-008", "R-111", "R-113"], "source": "store.model.ts e create-store-payment-gateway.usecase.ts", "catalog_decision": "fica conceito; A3"}
+    },
+    {
+      "id": "R-009",
+      "title": "Owner também ganha IOPay Customer",
+      "canonical_decision": "A criação de io_customer_id para o Partner não pertence ao contexto partner e não deve ser reproduzida nele.",
+      "decision_status": "REJECTED_FOR_CONTEXT",
+      "bounded_context": "payment",
+      "implementation_slice": "external_payment",
+      "requirement_types": ["legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": [],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-009"], "source": "payment-owner.listener.ts cria Customer IOPay", "catalog_decision": "não fica"}
+    },
+    {
+      "id": "R-010",
+      "title": "Shop legado cria um Bar, não uma Operation",
+      "canonical_decision": "Shop legado mapeia para Bar. Criar Bar não equivale a criar Operation; o Bar deve estar sob uma Operation.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["relationship", "behavior", "constraint"],
+      "depends_on": ["R-021", "R-113", "R-115"],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT",
+      "evidence": {"rule_refs": ["R-010", "R-021", "R-113", "R-115"], "source": "create-shop.usecase.ts e decisão Shop -> Bar", "catalog_decision": "fica; Create Shop não é Create Operation"}
+    },
+    {
+      "id": "R-011",
+      "title": "Hierarquia legado Owner → Store → Shop",
+      "canonical_decision": "A hierarquia alvo é Partner 1:N Operations; Store deixa de existir como agregado; Shop é Bar; Partner pode possuir N Sellers.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["relationship", "explicitly_rejected_behavior"],
+      "depends_on": ["R-021", "R-022", "R-110", "R-111"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT",
+      "evidence": {"rule_refs": ["R-011", "R-021", "R-022", "R-110", "R-111"], "source": "models owner/store/shop e decisão de mapeamento legado-alvo", "catalog_decision": "Store não é agregado; Shop não é Operation"}
+    },
+    {
+      "id": "R-012",
+      "title": "Não há API de criar festa no onboarding",
+      "canonical_decision": "A desconexão legada entre EVENT e Partner não deve permanecer: toda EVENT é uma Operation de um Partner; criar EVENT pertence à fatia Ticketing.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "partner",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-020", "R-115"],
+      "external_bounded_contexts": ["ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "MODEL_ONLY",
+      "evidence": {"rule_refs": ["R-012", "R-020", "R-115"], "source": "sales.routes.ts e migration create-party", "catalog_decision": "EVENT sempre Partner; EVENT solto não fica"}
+    },
+    {
+      "id": "R-020",
+      "title": "Festa = Operation EVENT",
+      "canonical_decision": "Party legado corresponde a Operation kind EVENT, sempre pertencente a um Partner, com Ticketing opcional e 0..N Bars.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "partner",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "constraint"],
+      "depends_on": ["R-072", "R-112", "R-115"],
+      "external_bounded_contexts": ["ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "MODEL_ONLY",
+      "evidence": {"rule_refs": ["R-020", "R-072", "R-112", "R-115"], "source": "party, GetPartyInfo/GetPartyBar e decisão humana", "catalog_decision": "fica; implementação EVENT depois"}
+    },
+    {
+      "id": "R-021",
+      "title": "Shop legado não é a Operation ESTABLISHMENT",
+      "canonical_decision": "Shop legado é Bar. Operation ESTABLISHMENT é o estabelecimento permanente que possui 1..N Bars; o mapeamento Shop = Operation + Bar é rejeitado.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["relationship", "explicitly_rejected_behavior"],
+      "depends_on": ["R-010", "R-071"],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT",
+      "evidence": {"rule_refs": ["R-010", "R-021", "R-071"], "source": "shop.model.ts, catálogo e shop_worker", "catalog_decision": "Shop -> Bar; ESTABLISHMENT tem 1..N Bars"}
+    },
+    {
+      "id": "R-022",
+      "title": "Store não é Operation",
+      "canonical_decision": "Store não existe como agregado alvo; Seller permanece em payment e o domínio partner mantém apenas as relações de posse e seleção necessárias.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["relationship", "explicitly_rejected_behavior", "integration_contract"],
+      "depends_on": ["R-008", "R-111"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE",
+      "evidence": {"rule_refs": ["R-008", "R-022", "R-111"], "source": "Store fiscal/recebimento e Shop como PDV", "catalog_decision": "Store some; Seller continua no adapter"}
+    },
+    {
+      "id": "R-023",
+      "title": "Não existe loja aberta ou fechada",
+      "canonical_decision": "Não deve existir no v1 um gate de horário ou estado aberto/fechado para gerar ou ler ficha.",
+      "decision_status": "REJECTED",
+      "bounded_context": "partner",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["explicitly_rejected_behavior"],
+      "depends_on": [],
+      "external_bounded_contexts": ["order"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-023"], "source": "ausência de isOpen/horário nos fluxos de ficha", "catalog_decision": "não fica"}
+    },
+    {
+      "id": "R-024",
+      "title": "Hardcodes de partyId ou shopId não são regra",
+      "canonical_decision": "Comportamentos condicionados a IDs específicos não devem ser reproduzidos; a exigência de convite é regida somente por requiresInvite.",
+      "decision_status": "REJECTED",
+      "bounded_context": "UNKNOWN",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-035", "R-114"],
+      "external_bounded_contexts": ["partner", "ticketing"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-024", "R-035", "R-114"], "source": "hardcodes partyId 1/3/5 e shop 1 no tap-web", "catalog_decision": "não fica"}
+    },
+    {
+      "id": "R-030",
+      "title": "Lote é a unidade de preço e capacidade",
+      "canonical_decision": "Lote pertence ao Ticketing de uma Operation EVENT e é a unidade de preço e capacidade; lote não é SKU.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "constraint"],
+      "depends_on": ["R-020"],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-020", "R-030"], "source": "migration create-ingress-batch e tabela de validação", "catalog_decision": "fica; fatia depois"}
+    },
+    {
+      "id": "R-031",
+      "title": "Há no máximo um lote ativo ou zero",
+      "canonical_decision": "Uma Operation EVENT pode ter zero ou um lote ativo, nunca mais de um.",
+      "decision_status": "ACCEPTED_WITH_UNKNOWN_DETAIL",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["invariant", "constraint"],
+      "depends_on": ["R-030"],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "unknowns": [{"field": "zero_active_batch_semantics", "value": "UNKNOWN", "reason": "O catálogo não decide se zero lote ativo significa esgotado ou venda pausada.", "rule_refs": ["R-031"]}],
+      "evidence": {"rule_refs": ["R-030", "R-031"], "source": "SetActualBatch/controller.ts e UI ManageBatchesModal", "catalog_decision": "fica; semântica de zero ativo UNKNOWN"}
+    },
+    {
+      "id": "R-032",
+      "title": "Capacidade quantity/quantity_sold não é aplicada no legado",
+      "canonical_decision": "O bug legado de não aplicar capacidade não deve permanecer; Ticketing deve participar da saga reservando vaga do lote.",
+      "decision_status": "ACCEPTED_TARGET_FIX",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["constraint", "integration_contract", "bug", "explicitly_rejected_behavior"],
+      "depends_on": ["R-030", "R-041"],
+      "external_bounded_contexts": ["order"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-030", "R-032", "R-041"], "source": "quantitySold não usado em buy-ingress.usecase.ts", "catalog_decision": "fica no produto: reservar vaga na saga"}
+    },
+    {
+      "id": "R-033",
+      "title": "Preço da compra é o price_in_cents do lote ativo",
+      "canonical_decision": "A compra comum de Ticket usa o preço do lote ativo e não possui preço avulso; a origem do valor no registro presencial já pago de R-040 é UNKNOWN.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["behavior", "constraint"],
+      "depends_on": ["R-030", "R-031"],
+      "external_bounded_contexts": ["order", "payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "unknowns": [{"field": "manager_already_paid_price_source", "value": "UNKNOWN", "reason": "R-033 fixa o lote ativo para a compra comum, mas excepciona o fluxo presencial tratado em R-040; R-040 não define a origem do valor do registro já pago.", "rule_refs": ["R-033", "R-040"]}],
+      "evidence": {"rule_refs": ["R-030", "R-031", "R-033"], "source": "buy-ingress.usecase.ts amount = ingressBatch.priceInCents", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-034",
+      "title": "No máximo um ingresso pago por customer por festa",
+      "canonical_decision": "Um customer pode ter no máximo um Ticket pago por Operation EVENT.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["invariant", "constraint"],
+      "depends_on": ["R-020"],
+      "external_bounded_contexts": ["auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-020", "R-034"], "source": "buy-ingress, free-ingress e authorizeEntry recusam Ticket paid duplicado", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-035",
+      "title": "Convite autoriza compra; não é ingresso",
+      "canonical_decision": "Convite é pré-lista por CPF e nunca é Ticket; a obrigatoriedade de convite para comprar é configurada por requiresInvite na Operation.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["invariant", "behavior", "relationship"],
+      "depends_on": ["R-114"],
+      "external_bounded_contexts": ["partner", "auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-035", "R-114"], "source": "createInvite, Google sign-in e divergência APIs nova/antiga", "catalog_decision": "flag por Operation; convite != ingresso"}
+    },
+    {
+      "id": "R-036",
+      "title": "Promoter é customer associado à festa",
+      "canonical_decision": "Promoter é um customer associado à Operation EVENT que pode criar convites; sua implementação foi adiada para Ticketing.",
+      "decision_status": "DEFERRED",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "behavior"],
+      "depends_on": ["R-035", "R-083"],
+      "external_bounded_contexts": ["auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "unknowns": [{"field": "promoter_bonus_and_courtesy_milestone", "value": "UNKNOWN", "reason": "Bônus de 500 centavos e cortesia a cada cinco aparecem apenas no fluxo _old comentado, e o catálogo não decide sua permanência.", "rule_refs": ["R-036"]}],
+      "evidence": {"rule_refs": ["R-035", "R-036", "R-083"], "source": "CreatePromoter/controller.ts e getInvitesData", "catalog_decision": "depois"}
+    },
+    {
+      "id": "R-037",
+      "title": "Cortesia é Ticket pago sem lote, method 5 no legado",
+      "canonical_decision": "O conceito de cortesia permanece; no cadastro da cortesia é opcional escolher se ela consome vaga do lote.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["behavior", "constraint", "legacy_behavior"],
+      "depends_on": ["R-032", "R-034"],
+      "external_bounded_contexts": ["order"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-032", "R-034", "R-037"], "source": "CreteFreeIngress/controller.ts e decisão humana", "catalog_decision": "fica; consumir vaga é opcional"}
+    },
+    {
+      "id": "R-038",
+      "title": "Autorizar entrada cria ingresso on-site",
+      "canonical_decision": "O comportamento legado de o fluxo de porta criar ou vender Ticket não deve permanecer; emissão no evento é responsabilidade do manager conforme R-040.",
+      "decision_status": "REJECTED",
+      "bounded_context": "ticketing",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-039", "R-040"],
+      "external_bounded_contexts": ["payment", "order"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-038", "R-039", "R-040"], "source": "_old/authorizeEntry/controller.ts", "catalog_decision": "não fica na porta; emissão é do gerente"}
+    },
+    {
+      "id": "R-039",
+      "title": "Pulseira é credencial de porta, única por ingresso",
+      "canonical_decision": "Doorman pode registrar uma única pulseira em Ticket pago ainda sem pulseira; porta é check-in e não venda.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["invariant", "behavior", "constraint"],
+      "depends_on": ["R-034", "R-117"],
+      "external_bounded_contexts": ["partner", "auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-034", "R-039", "R-117"], "source": "SearchDocumentData, FillPendentData e UI doorman", "catalog_decision": "fica; Doorman é role; porta != vender"}
+    },
+    {
+      "id": "R-040",
+      "title": "Gerente emite ingresso no evento por registro já-pago e PIX",
+      "canonical_decision": "Manager da EVENT pode emitir Ticket no evento de dois modos: registrar pagamento já realizado fora do gateway ou gerar PIX IOPay; Doorman não emite. O customer deve ser identificável por CPF, não pode já ter Ticket pago, Ticketing deve estar ativo e, quando houver consumo de vaga, deve haver lote ativo. O fluxo PIX integra Order, reserva de lote e payment.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["behavior", "integration_contract", "constraint"],
+      "depends_on": ["R-032", "R-034", "R-039", "R-041", "R-111"],
+      "external_bounded_contexts": ["partner", "auth", "order", "payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-032", "R-034", "R-039", "R-040", "R-041", "R-111"], "source": "IngressViaPixModal, duas rotas PIX e decisão D3", "catalog_decision": "fica D3"}
+    },
+    {
+      "id": "R-041",
+      "title": "Compra de ingresso nasce como Order",
+      "canonical_decision": "Toda compra de Ticket nasce como Order; cartão/PIX e o gate de convite são contratos de payment e Ticketing, e a ausência de gate na rota nova legada não substitui requiresInvite.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "order",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["invariant", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-032", "R-034", "R-114"],
+      "external_bounded_contexts": ["ticketing", "payment", "auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE_EXTERNAL",
+      "evidence": {"rule_refs": ["R-032", "R-034", "R-041", "R-114"], "source": "BuyIngressUsecase e decisão já fechada no cabeçalho", "catalog_decision": "fica: compra = Order"}
+    },
+    {
+      "id": "R-050",
+      "title": "Catálogo do Bar da loja",
+      "canonical_decision": "Inventory possui SKU, preço e estado ativo da oferta associada ao Bar; partner possui o Bar e apenas referencia que há consumo.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "inventory",
+      "implementation_slice": "external_inventory",
+      "requirement_types": ["relationship", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-010", "R-093"],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "REFERENCE_ONLY",
+      "evidence": {"rule_refs": ["R-010", "R-050", "R-093"], "source": "get-shop-catalog.usecase.ts e shop_products", "catalog_decision": "não fica no partner; oferta é do Bar em inventory"}
+    },
+    {
+      "id": "R-051",
+      "title": "Catálogo do Bar da festa",
+      "canonical_decision": "A oferta de consumo continua independente do Ticket; no alvo o catálogo é do Bar em inventory e a EVENT referencia o Bar sem copiar catálogo.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "inventory",
+      "implementation_slice": "external_inventory",
+      "requirement_types": ["relationship", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-093", "R-112", "R-116"],
+      "external_bounded_contexts": ["partner", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "REFERENCE_ONLY",
+      "evidence": {"rule_refs": ["R-051", "R-093", "R-112", "R-116"], "source": "GetPartyBar, party_stock e decisão de anexo sem cópia", "catalog_decision": "inventory; catálogo é do Bar"}
+    },
+    {
+      "id": "R-052",
+      "title": "Owner/sales associa SKUs ao Shop",
+      "canonical_decision": "Associar SKUs, preço e disponibilidade à oferta do Bar pertence a inventory, não a partner.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "inventory",
+      "implementation_slice": "external_inventory",
+      "requirement_types": ["behavior", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-050", "R-093"],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-050", "R-052", "R-093"], "source": "set-shop-catalog.usecase.ts e modify-products-available", "catalog_decision": "não fica no partner"}
+    },
+    {
+      "id": "R-053",
+      "title": "Gerar ficha da loja não cobra",
+      "canonical_decision": "Gerar Ficha cria o identificador pré-cobrança e não cobra; Ficha pertence a order e ainda não é Order pago.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "order",
+      "implementation_slice": "external_order",
+      "requirement_types": ["invariant", "behavior"],
+      "depends_on": ["R-055"],
+      "external_bounded_contexts": ["partner", "inventory", "payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-053", "R-055"], "source": "create-order.usecase.ts cria waiting_payment sem IOPay", "catalog_decision": "fica; partner não implementa"}
+    },
+    {
+      "id": "R-054",
+      "title": "Gerar ficha da festa não cobra e não exige Ticket",
+      "canonical_decision": "Gerar Ficha para consumo em EVENT não cobra e não exige Ticket; a Ficha pertence a order.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "order",
+      "implementation_slice": "external_order",
+      "requirement_types": ["invariant", "behavior", "legacy_behavior"],
+      "depends_on": ["R-053", "R-070"],
+      "external_bounded_contexts": ["partner", "ticketing", "inventory", "payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-053", "R-054", "R-070"], "source": "PaymentToken/CreateToken sem consulta a ingress/bracelet", "catalog_decision": "observado mantido; sem requiresValidTicket"}
+    },
+    {
+      "id": "R-055",
+      "title": "Ler QR da loja cobra e cria venda",
+      "canonical_decision": "Na leitura da Ficha nasce o Order e ocorre a cobrança; o fluxo pertence a order e payment, usando o Seller da Operation dona do Bar.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "order",
+      "implementation_slice": "external_order",
+      "requirement_types": ["invariant", "behavior", "integration_contract"],
+      "depends_on": ["R-053", "R-113"],
+      "external_bounded_contexts": ["partner", "payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-053", "R-055", "R-113"], "source": "purchase-order.usecase.ts", "catalog_decision": "não fica no partner; Order nasce na leitura"}
+    },
+    {
+      "id": "R-056",
+      "title": "Ler QR da festa cobra no PaymentToken",
+      "canonical_decision": "A leitura de Ficha de EVENT representa o mesmo fato de R-055 e deve ser tratada por order/payment, não por partner.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "order",
+      "implementation_slice": "external_order",
+      "requirement_types": ["behavior", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-054", "R-055", "R-117"],
+      "external_bounded_contexts": ["partner", "payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-054", "R-055", "R-056", "R-117"], "source": "payment/_old/getPurchase/controller.ts", "catalog_decision": "unificar no order; não partner"}
+    },
+    {
+      "id": "R-057",
+      "title": "Caixa da festa usa pulseira como ID sem validar Ticket",
+      "canonical_decision": "O papel CASHIER pertence ao v1; venda presencial é fluxo de order. A pulseira usada pelo caixa é identificador operacional e não exige Ticket.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "order",
+      "implementation_slice": "operation_roster_cashier_v1",
+      "requirement_types": ["behavior", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-070", "R-081", "R-085"],
+      "external_bounded_contexts": ["partner", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PARTIAL_ROLE_ONLY",
+      "evidence": {"rule_refs": ["R-057", "R-070", "R-081", "R-085"], "source": "CreateCashierToken/controller.ts e decisão CASHIER v1", "catalog_decision": "CASHIER fica; transação é order"}
+    },
+    {
+      "id": "R-058",
+      "title": "Caixa da loja sell-ticket",
+      "canonical_decision": "O papel CASHIER pertence ao v1 e pode iniciar venda presencial; a venda registrada sem leitura de QR pertence a order.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "order",
+      "implementation_slice": "operation_roster_cashier_v1",
+      "requirement_types": ["behavior", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-081", "R-085"],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PARTIAL_ROLE_ONLY",
+      "evidence": {"rule_refs": ["R-058", "R-081", "R-085"], "source": "sell-product-ticket.usecase.ts", "catalog_decision": "CASHIER fica no v1"}
+    },
+    {
+      "id": "R-059",
+      "title": "Cobrança da ficha lida exige Seller",
+      "canonical_decision": "A cobrança exige Seller resolvível, mas o enforcement de cobrança pertence a payment; no partner a regra correlata é que Bar exige Seller da Operation dona.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "payment",
+      "implementation_slice": "external_payment",
+      "requirement_types": ["constraint", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-113"],
+      "external_bounded_contexts": ["partner", "order"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL_WITH_CURRENT_DEPENDENCY",
+      "evidence": {"rule_refs": ["R-059", "R-113"], "source": "purchase-order.usecase.ts exige ioSellerId", "catalog_decision": "não fica no partner; implica R-113"}
+    },
+    {
+      "id": "R-070",
+      "title": "Consumo na festa não exige Ticket",
+      "canonical_decision": "Consumo em EVENT não exige Ticket; requiresValidTicket e qualquer flag equivalente não devem existir.",
+      "decision_status": "ACCEPTED_NEGATIVE_REQUIREMENT",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["invariant", "constraint", "explicitly_rejected_behavior"],
+      "depends_on": ["R-054", "R-057"],
+      "external_bounded_contexts": ["ticketing", "order"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "GLOBAL_POLICY",
+      "evidence": {"rule_refs": ["R-054", "R-057", "R-070"], "source": "nenhum requiresValidTicket no legado e decisão humana", "catalog_decision": "sem flag; consumo não exige Ticket"}
+    },
+    {
+      "id": "R-071",
+      "title": "ESTABLISHMENT é somente Bar",
+      "canonical_decision": "Operation ESTABLISHMENT possui 1..N Bars e não possui Ticketing.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["invariant", "relationship", "constraint"],
+      "depends_on": ["R-021", "R-113", "R-115"],
+      "external_bounded_contexts": ["ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT_ESTABLISHMENT_FIRST",
+      "evidence": {"rule_refs": ["R-021", "R-071", "R-113", "R-115"], "source": "shop sem Ticketing e decisão de 1..N Bars", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-072",
+      "title": "EVENT pode combinar Ticketing e Bar",
+      "canonical_decision": "Operation EVENT pode ter somente Ticketing, somente Bar, ambos; a cardinalidade de Bars é 0..N.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "partner",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "constraint"],
+      "depends_on": ["R-020", "R-112"],
+      "external_bounded_contexts": ["ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "MODEL_ONLY",
+      "evidence": {"rule_refs": ["R-020", "R-072", "R-112"], "source": "party legada e decisão humana de combinações", "catalog_decision": "fica; combinações + N Bars"}
+    },
+    {
+      "id": "R-073",
+      "title": "party_shop liga festa a shop no legado",
+      "canonical_decision": "Fica o fato de EVENT anexar Bar; a tabela legada party_shop não é requisito e não deve ser reproduzida como tal.",
+      "decision_status": "ACCEPTED_RELATIONSHIP_REJECTED_STORAGE",
+      "bounded_context": "partner",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-112", "R-116"],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "MODEL_ONLY",
+      "evidence": {"rule_refs": ["R-073", "R-112", "R-116"], "source": "migration create-party-shop e uso runtime fraco", "catalog_decision": "anexo fica; tabela não fica"}
+    },
+    {
+      "id": "R-110",
+      "title": "Partner 1:N Operations; nome único por Partner",
+      "canonical_decision": "Um Partner possui N Operations; o nome da Operation é único dentro do Partner, e EVENT e ESTABLISHMENT podem coexistir.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["invariant", "relationship", "constraint"],
+      "depends_on": ["R-001", "R-115"],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT",
+      "evidence": {"rule_refs": ["R-001", "R-110", "R-115"], "source": "decisão humana rodada 1", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-111",
+      "title": "Partner 1:N Sellers",
+      "canonical_decision": "Partner lista N Sellers; cada Operation escolhe um sellerId; Bar herda o Seller da Operation dona. Ticket cobra no Seller da EVENT e Ficha no Seller da Operation dona do Bar.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["invariant", "relationship", "integration_contract"],
+      "depends_on": ["R-006", "R-008"],
+      "external_bounded_contexts": ["payment", "order", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE_PARTIAL",
+      "evidence": {"rule_refs": ["R-006", "R-008", "R-111"], "source": "decisão humana A3", "catalog_decision": "fica A3"}
+    },
+    {
+      "id": "R-112",
+      "title": "Operation EVENT tem 0..N Bars",
+      "canonical_decision": "EVENT pode ter Bars próprios e anexar Bars de outras Operations, inclusive de outro Partner; catálogo e roster continuam vinculados ao Bar e à Operation dona.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "partner",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "constraint"],
+      "depends_on": ["R-072", "R-116", "R-117"],
+      "external_bounded_contexts": ["inventory"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "MODEL_ONLY",
+      "evidence": {"rule_refs": ["R-072", "R-112", "R-116", "R-117"], "source": "decisão humana sobre Bars internos/externos", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-113",
+      "title": "Seller obrigatório para ligar Bar",
+      "canonical_decision": "Bar não pode ser ligado/ativado para cobrança se a Operation dona não tiver sellerId; o Seller usado é sempre o da Operation dona.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["invariant", "constraint", "integration_contract"],
+      "depends_on": ["R-059", "R-111"],
+      "external_bounded_contexts": ["payment"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT",
+      "evidence": {"rule_refs": ["R-059", "R-111", "R-113"], "source": "decisão humana e purchase-order exige ioSellerId", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-114",
+      "title": "Ticketing.requiresInvite é flag",
+      "canonical_decision": "requiresInvite configura a compra: true permite somente CPF na pré-lista; false permite compra aberta; convite nunca é Ticket e permanece o limite de um Ticket por customer.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["behavior", "constraint", "invariant"],
+      "depends_on": ["R-034", "R-035"],
+      "external_bounded_contexts": ["partner", "auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-034", "R-035", "R-114"], "source": "decisão humana e divergência UI/API legada", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-115",
+      "title": "Toda Operation pertence a um Partner",
+      "canonical_decision": "Toda Operation deve pertencer a um Partner; criação sem Partner é recusada e EVENT solta ligada apenas a AccessUser não deve existir.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_bar_v1",
+      "requirement_types": ["invariant", "relationship", "constraint", "explicitly_rejected_behavior"],
+      "depends_on": ["R-001", "R-110"],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT",
+      "evidence": {"rule_refs": ["R-001", "R-110", "R-115"], "source": "decisão humana por recebimento IOPay", "catalog_decision": "fica; EVENT solto não fica"}
+    },
+    {
+      "id": "R-116",
+      "title": "EVENT pode anexar Bar de outra Operation ou Partner",
+      "canonical_decision": "EVENT referencia Bar existente de qualquer Operation/Partner sem copiar catálogo; Ticket cobra na EVENT, Ficha no Seller da Operation dona do Bar e o roster é o da Operation dona.",
+      "decision_status": "ACCEPTED_WITH_DEFERRED_IMPLEMENTATION",
+      "bounded_context": "partner",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["relationship", "integration_contract", "invariant"],
+      "depends_on": ["R-111", "R-112", "R-117"],
+      "external_bounded_contexts": ["inventory", "order", "payment", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "MODEL_ONLY",
+      "evidence": {"rule_refs": ["R-111", "R-112", "R-116", "R-117"], "source": "decisão humana rodada 2", "catalog_decision": "fica"}
+    },
+    {
+      "id": "R-117",
+      "title": "Worker pertence à Operation; role autoriza tela",
+      "canonical_decision": "Worker pertence à Operation. Roles READER, MOUNTER, CASHIER, MANAGER e DOORMAN autorizam telas; Bar anexado continua atendido pelos workers da Operation dona.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_roster_cashier_v1",
+      "requirement_types": ["invariant", "relationship", "constraint"],
+      "depends_on": ["R-080", "R-081", "R-082", "R-085"],
+      "external_bounded_contexts": ["auth", "order", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT",
+      "evidence": {"rule_refs": ["R-080", "R-081", "R-082", "R-085", "R-117"], "source": "decisão humana E2", "catalog_decision": "fica E2"}
+    },
+    {
+      "id": "R-080",
+      "title": "Worker da festa faz login por Operation e accessCode",
+      "canonical_decision": "O roster do Worker é escopado à Operation, não a um Bar; emissão e validação de credencial/JWT pertencem a auth.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_roster_cashier_v1",
+      "requirement_types": ["relationship", "integration_contract", "legacy_behavior"],
+      "depends_on": ["R-117"],
+      "external_bounded_contexts": ["auth"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PARTIAL_ROSTER_ONLY",
+      "evidence": {"rule_refs": ["R-080", "R-117"], "source": "Worker/Login/controller.ts e decisão E2", "catalog_decision": "roster fica; JWT auth"}
+    },
+    {
+      "id": "R-081",
+      "title": "Papéis de worker da Operation",
+      "canonical_decision": "O conjunto validado de roles inclui READER, MOUNTER, CASHIER, MANAGER e DOORMAN; Doorman autoriza porta e CASHIER pertence ao v1.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_roster_cashier_v1",
+      "requirement_types": ["constraint", "relationship", "legacy_behavior"],
+      "depends_on": ["R-085", "R-117"],
+      "external_bounded_contexts": ["order", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PARTIAL_DOORMAN_NEXT",
+      "evidence": {"rule_refs": ["R-081", "R-085", "R-117"], "source": "WorkerModel, AddWorker UI e decisão humana", "catalog_decision": "fica; Doorman role; CASHIER v1"}
+    },
+    {
+      "id": "R-082",
+      "title": "Worker da loja temporário",
+      "canonical_decision": "Os dois modelos legados de Worker são unificados em um Worker por Operation; role autoriza tela. O fato observado de expirationDate não validada não foi promovido a regra alvo.",
+      "decision_status": "ACCEPTED_WITH_LEGACY_GAP_NOT_PROMOTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_roster_cashier_v1",
+      "requirement_types": ["relationship", "legacy_behavior"],
+      "depends_on": ["R-117"],
+      "external_bounded_contexts": ["auth"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "DIRECT_ROSTER",
+      "unknowns": [{"field": "target_worker_expiration_semantics", "value": "UNKNOWN", "reason": "O catálogo registra expirationDate legada sem enforcement, mas não decide a semântica alvo.", "rule_refs": ["R-082"]}],
+      "evidence": {"rule_refs": ["R-082", "R-117"], "source": "WorkerType e create-temporary-worker.usecase.ts", "catalog_decision": "fica; um modelo por Operation"}
+    },
+    {
+      "id": "R-083",
+      "title": "Promoter não é worker",
+      "canonical_decision": "Promoter pertence a Ticketing e não é Worker; pode criar convites, mas não lê Ficha nem monta drink. Implementação adiada.",
+      "decision_status": "DEFERRED",
+      "bounded_context": "ticketing",
+      "implementation_slice": "ticketing_v2",
+      "requirement_types": ["invariant", "relationship", "constraint"],
+      "depends_on": ["R-036"],
+      "external_bounded_contexts": ["partner", "auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NEXT_SLICE",
+      "evidence": {"rule_refs": ["R-036", "R-083"], "source": "tabela promoter e UI de management", "catalog_decision": "depois"}
+    },
+    {
+      "id": "R-084",
+      "title": "Owner não é worker",
+      "canonical_decision": "Partner é ator de gestão e não é Worker; seu login e JWT pertencem a auth.",
+      "decision_status": "ACCEPTED_WITH_EXTERNAL_OWNERSHIP",
+      "bounded_context": "partner",
+      "implementation_slice": "partner_onboarding_foundation",
+      "requirement_types": ["invariant", "relationship", "integration_contract"],
+      "depends_on": ["R-001", "R-117"],
+      "external_bounded_contexts": ["auth"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PREREQUISITE_PARTIAL",
+      "evidence": {"rule_refs": ["R-001", "R-084", "R-117"], "source": "login-owner.usecase.ts", "catalog_decision": "ator fica; login auth"}
+    },
+    {
+      "id": "R-085",
+      "title": "Atribuição role para serviço da Operation",
+      "canonical_decision": "READER lê Ficha; MOUNTER atua na entrega pós-pagamento; CASHIER emite Ficha presencial; MANAGER gere Operation; DOORMAN faz check-in; Promoter cria convites. Worker é escopado à Operation e Promoter não é Worker.",
+      "decision_status": "ACCEPTED",
+      "bounded_context": "partner",
+      "implementation_slice": "operation_roster_cashier_v1",
+      "requirement_types": ["relationship", "constraint", "integration_contract"],
+      "depends_on": ["R-039", "R-057", "R-083", "R-117"],
+      "external_bounded_contexts": ["order", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "PARTIAL_TICKETING_ROLES_NEXT",
+      "evidence": {"rule_refs": ["R-039", "R-057", "R-083", "R-085", "R-117"], "source": "labels e rotas das UIs tap-web/tap-store", "catalog_decision": "fica; escopo Operation E2"}
+    },
+    {
+      "id": "R-090",
+      "title": "Identidade, Google, OTP e JWT",
+      "canonical_decision": "Identidade, credenciais, Google, OTP e JWT de customer/Partner/Worker pertencem a auth, não a partner.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "auth",
+      "implementation_slice": "external_auth",
+      "requirement_types": ["integration_contract", "constraint"],
+      "depends_on": [],
+      "external_bounded_contexts": ["partner", "ticketing", "order"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-090"], "source": "auth/google-sign-in, register-pendent-data, login-owner e worker JWT", "catalog_decision": "não fica no partner"}
+    },
+    {
+      "id": "R-091",
+      "title": "Wallet, cartão, PIX e Seller IOPay",
+      "canonical_decision": "Wallet, cartão, PIX, Seller IOPay, saldo e io_customer_id pertencem a payment; partner mantém somente sellerId e relações explicitamente decididas.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "payment",
+      "implementation_slice": "external_payment",
+      "requirement_types": ["integration_contract", "relationship"],
+      "depends_on": ["R-008", "R-111"],
+      "external_bounded_contexts": ["partner", "order", "ticketing"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "REFERENCE_ONLY",
+      "evidence": {"rule_refs": ["R-008", "R-091", "R-111"], "source": "módulos payment e third-party/payment; ADR-008", "catalog_decision": "não fica no partner; sellerId é referência"}
+    },
+    {
+      "id": "R-092",
+      "title": "Ficha, leitura, saga, caixa e fila montador",
+      "canonical_decision": "Ficha, Order, leitura, saga Reserve→Pay→Confirm, venda de caixa e fila de montagem pertencem a order; partner possui apenas o roster/role que dispara o fluxo.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "order",
+      "implementation_slice": "external_order",
+      "requirement_types": ["integration_contract", "relationship", "constraint"],
+      "depends_on": ["R-053", "R-055", "R-057", "R-058", "R-085"],
+      "external_bounded_contexts": ["partner", "inventory", "payment"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-053", "R-055", "R-057", "R-058", "R-085", "R-092"], "source": "create-order, PaymentToken, purchase-order, read-qrcode e cashier tokens", "catalog_decision": "não fica no partner"}
+    },
+    {
+      "id": "R-093",
+      "title": "SKU, preço, estoque e disponibilidade",
+      "canonical_decision": "Inventory possui SKU, preço, estoque e disponibilidade da oferta; a oferta é associada ao Bar, que partner apenas referencia.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "inventory",
+      "implementation_slice": "external_inventory",
+      "requirement_types": ["relationship", "integration_contract"],
+      "depends_on": ["R-050", "R-051"],
+      "external_bounded_contexts": ["partner", "order"],
+      "belongs_to_current_slice": true,
+      "current_slice_scope": "REFERENCE_ONLY",
+      "evidence": {"rule_refs": ["R-050", "R-051", "R-093"], "source": "product, shop_products e party_stock", "catalog_decision": "não fica no partner; oferta é do Bar"}
+    },
+    {
+      "id": "R-094",
+      "title": "Transferência e conta bancária da Store",
+      "canonical_decision": "Conta bancária e saque/transferência do Seller pertencem a payment, não a partner.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "payment",
+      "implementation_slice": "external_payment",
+      "requirement_types": ["integration_contract", "behavior"],
+      "depends_on": ["R-091"],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-091", "R-094"], "source": "create-transfer, store_bank_account e storeOwnerGuard", "catalog_decision": "não fica no partner"}
+    },
+    {
+      "id": "R-095",
+      "title": "Invite atualizado por phone",
+      "canonical_decision": "O matching legado de Invite por phone é bug e não deve ser reproduzido; Invite casa por CPF.",
+      "decision_status": "REJECTED_BUG",
+      "bounded_context": "ticketing",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["bug", "legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-035", "R-114"],
+      "external_bounded_contexts": ["auth"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-035", "R-095", "R-114"], "source": "register-pendent-data.usecase.ts usa phone enquanto login usa document", "catalog_decision": "não fica; bug; CPF"}
+    },
+    {
+      "id": "R-096",
+      "title": "Juros, taxa de serviço e Socket.IO de token",
+      "canonical_decision": "Juros e taxa pertencem a payment; atualização Socket.IO pertence a realtime/order; nada disso pertence a partner.",
+      "decision_status": "EXTERNAL_CONTEXT",
+      "bounded_context": "UNKNOWN",
+      "implementation_slice": "external_multiple",
+      "requirement_types": ["integration_contract", "constraint"],
+      "depends_on": [],
+      "external_bounded_contexts": ["payment", "realtime", "order"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "EXTERNAL",
+      "evidence": {"rule_refs": ["R-096"], "source": "getInterestTax e checkout WS update_payment_token", "catalog_decision": "não fica no partner"}
+    },
+    {
+      "id": "R-100",
+      "title": "Hardcodes de IDs, código, owner e blacklist",
+      "canonical_decision": "Hardcodes de partyId, shopId, accessCode, ownerId e blacklist CPF não devem ser reproduzidos.",
+      "decision_status": "REJECTED",
+      "bounded_context": "UNKNOWN",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-024"],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-024", "R-100"], "source": "UIs, add-worker e createInvite", "catalog_decision": "não fica"}
+    },
+    {
+      "id": "R-101",
+      "title": "Landing, confetti, logos e analytics",
+      "canonical_decision": "Landing, confetti e logos não pertencem ao partner v1; métricas/analytics ficam para depois.",
+      "decision_status": "OUT_OF_SCOPE_OR_DEFERRED",
+      "bounded_context": "UNKNOWN",
+      "implementation_slice": "deferred_metrics_and_ui",
+      "requirement_types": ["explicitly_rejected_behavior", "legacy_behavior"],
+      "depends_on": [],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "OUT_OF_SCOPE",
+      "evidence": {"rule_refs": ["R-101"], "source": "tap-web management e fora-de-escopo.md", "catalog_decision": "não fica no partner v1; métricas depois"}
+    },
+    {
+      "id": "R-102",
+      "title": "Falhas de infraestrutura frontend e worker.guard",
+      "canonical_decision": "Dual HTTP client, URL HML hardcoded e worker.guard sem next após auth são infraestrutura/bug legado e não devem ser reproduzidos como requisitos.",
+      "decision_status": "REJECTED_BUG",
+      "bounded_context": "UNKNOWN",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["bug", "legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": [],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-102"], "source": "docs frontend e worker.guard.ts", "catalog_decision": "não fica"}
+    },
+    {
+      "id": "R-103",
+      "title": "Divergência de rotas tap-sales e API",
+      "canonical_decision": "A divergência de paths /store/create-* versus /sales/create-* é problema legado de infraestrutura e não deve ser reproduzida.",
+      "decision_status": "REJECTED_BUG",
+      "bounded_context": "UNKNOWN",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["bug", "legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": [],
+      "external_bounded_contexts": [],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-103"], "source": "tap-sales, sales.routes.ts e store.routes.ts", "catalog_decision": "não fica"}
+    },
+    {
+      "id": "R-104",
+      "title": "Endereço IOPay hardcoded",
+      "canonical_decision": "O endereço hardcoded usado para criar Customer IOPay é comportamento legado rejeitado.",
+      "decision_status": "REJECTED_BUG",
+      "bounded_context": "payment",
+      "implementation_slice": "legacy_exclusions",
+      "requirement_types": ["bug", "legacy_behavior", "explicitly_rejected_behavior"],
+      "depends_on": ["R-009"],
+      "external_bounded_contexts": ["partner"],
+      "belongs_to_current_slice": false,
+      "current_slice_scope": "NON_REQUIREMENT",
+      "evidence": {"rule_refs": ["R-009", "R-104"], "source": "create-customer.usecase.ts", "catalog_decision": "não fica"}
+    }
+  ],
+  "global_invariants": [
+    {
+      "id": "GI-001",
+      "statement": "Owner legado é Partner; Partner possui N Operations, toda Operation pertence exatamente a um Partner e o nome da Operation é único dentro desse Partner.",
+      "rule_refs": ["R-001", "R-110", "R-115"]
+    },
+    {
+      "id": "GI-002",
+      "statement": "Store não é agregado alvo, Shop não é Operation e Shop legado corresponde a Bar.",
+      "rule_refs": ["R-010", "R-011", "R-021", "R-022"]
+    },
+    {
+      "id": "GI-003",
+      "statement": "ESTABLISHMENT possui 1..N Bars; EVENT pode combinar Ticketing e 0..N Bars.",
+      "rule_refs": ["R-020", "R-021", "R-071", "R-072", "R-112"]
+    },
+    {
+      "id": "GI-004",
+      "statement": "Cada Bar pertence a uma Operation; EVENT pode anexar Bar de qualquer outra Operation/Partner sem copiar catálogo.",
+      "rule_refs": ["R-112", "R-116"]
+    },
+    {
+      "id": "GI-005",
+      "statement": "Partner lista N Sellers, Operation escolhe sellerId, Bar herda o Seller da Operation dona e não pode operar cobrança sem esse Seller.",
+      "rule_refs": ["R-006", "R-008", "R-111", "R-113"]
+    },
+    {
+      "id": "GI-006",
+      "statement": "Ticket cobra no Seller da EVENT; Ficha cobra no Seller da Operation dona do Bar, inclusive quando o Bar está anexado a EVENT de outro Partner.",
+      "rule_refs": ["R-111", "R-116"]
+    },
+    {
+      "id": "GI-007",
+      "statement": "Worker pertence à Operation; role autoriza telas/fluxos. Bar anexado usa o roster da Operation dona; Partner e Promoter não são Workers.",
+      "rule_refs": ["R-083", "R-084", "R-085", "R-117"]
+    },
+    {
+      "id": "GI-008",
+      "statement": "Consumo não exige Ticket e não existe requiresValidTicket; requiresInvite controla somente compra de Ticket e Invite nunca é Ticket.",
+      "rule_refs": ["R-035", "R-070", "R-114"]
+    },
+    {
+      "id": "GI-009",
+      "statement": "Ficha e Order são fatos distintos: gerar Ficha não cobra; Order de consumo nasce na leitura; compra de Ticket já nasce como Order.",
+      "rule_refs": ["R-041", "R-053", "R-054", "R-055", "R-056"]
+    },
+    {
+      "id": "GI-010",
+      "statement": "Capacidade de lote deve ser reservada por Ticketing como participante da saga; a superlotação possível no legado é bug rejeitado.",
+      "rule_refs": ["R-030", "R-032", "R-040", "R-041"]
+    },
+    {
+      "id": "GI-011",
+      "statement": "Doorman somente faz check-in de Ticket pago e registra pulseira única; emissão presencial de Ticket é do Manager, por registro já-pago ou PIX IOPay.",
+      "rule_refs": ["R-038", "R-039", "R-040"]
+    },
+    {
+      "id": "GI-012",
+      "statement": "SKU, preço, estoque e disponibilidade são de inventory; Ficha/Order são de order; identidade é de auth; dinheiro/Seller/IOPay são de payment.",
+      "rule_refs": ["R-050", "R-052", "R-090", "R-091", "R-092", "R-093"]
+    },
+    {
+      "id": "GI-013",
+      "statement": "Pulseira de porta é credencial vinculada a Ticket pago; pulseira informada no caixa é somente identificador operacional e não valida nem exige Ticket.",
+      "rule_refs": ["R-039", "R-057", "R-070"]
+    }
+  ],
+  "explicit_non_requirements": [
+    {"statement": "Limitar Partner a uma única unidade/Seller PF.", "rule_refs": ["R-005", "R-111"]},
+    {"statement": "Criar ou manter Store como agregado, ou mapear Store para Operation.", "rule_refs": ["R-011", "R-022"]},
+    {"statement": "Mapear Shop como Operation ou como Operation+Bar.", "rule_refs": ["R-010", "R-021"]},
+    {"statement": "Permitir EVENT sem Partner, ligada somente a AccessUser.", "rule_refs": ["R-012", "R-115"]},
+    {"statement": "Adicionar gate de loja aberta/fechada no v1.", "rule_refs": ["R-023"]},
+    {"statement": "Condicionar comportamento a partyId, shopId, ownerId ou accessCode hardcoded, ou a blacklist CPF hardcoded.", "rule_refs": ["R-024", "R-100"]},
+    {"statement": "Fazer Doorman vender/criar Ticket no fluxo de porta.", "rule_refs": ["R-038", "R-039", "R-040"]},
+    {"statement": "Exigir Ticket para consumo ou criar requiresValidTicket.", "rule_refs": ["R-054", "R-057", "R-070"]},
+    {"statement": "Reproduzir party_shop como requisito de armazenamento; permanece somente o fato de anexo EVENT↔Bar.", "rule_refs": ["R-073", "R-112", "R-116"]},
+    {"statement": "Implementar catálogo/SKU/preço/estoque dentro de partner.", "rule_refs": ["R-050", "R-051", "R-052", "R-093"]},
+    {"statement": "Implementar Ficha, checkout, saga ou fila de montagem dentro de partner.", "rule_refs": ["R-053", "R-054", "R-055", "R-056", "R-092"]},
+    {"statement": "Implementar credenciais/JWT dentro de partner.", "rule_refs": ["R-003", "R-080", "R-084", "R-090"]},
+    {"statement": "Implementar Wallet, cartão, PIX, saldo, Seller IOPay ou transferências dentro de partner.", "rule_refs": ["R-008", "R-009", "R-059", "R-091", "R-094"]},
+    {"statement": "Associar Invite por telefone; o matching decidido é por CPF.", "rule_refs": ["R-035", "R-095", "R-114"]},
+    {"statement": "Reproduzir dual HTTP client, URL HML hardcoded, worker.guard quebrado ou divergência de paths do sales.", "rule_refs": ["R-102", "R-103"]},
+    {"statement": "Reproduzir endereço IOPay hardcoded.", "rule_refs": ["R-104"]}
+  ],
+  "cross_context_dependencies": [
+    {
+      "bounded_context": "partner",
+      "owns": [
+        {"fact": "Partner e seu estado/vínculo de identidade", "rule_refs": ["R-001", "R-003", "R-004"]},
+        {"fact": "Posse Partner→Operations e unicidade do nome por Partner", "rule_refs": ["R-110", "R-115"]},
+        {"fact": "Tipos e composição de Operation e relações com Bars", "rule_refs": ["R-020", "R-021", "R-071", "R-072", "R-112", "R-116"]},
+        {"fact": "Posse/referência de Sellers pelo Partner e escolha do sellerId pela Operation", "rule_refs": ["R-008", "R-111", "R-113"]},
+        {"fact": "Roster de Worker por Operation e roles operacionais", "rule_refs": ["R-080", "R-081", "R-082", "R-084", "R-085", "R-117"]}
+      ],
+      "references": [
+        {"fact": "Seller e sua existência operacional", "owner_context": "payment", "rule_refs": ["R-008", "R-091", "R-111", "R-113"]},
+        {"fact": "Identidade e credenciais", "owner_context": "auth", "rule_refs": ["R-003", "R-080", "R-084", "R-090"]},
+        {"fact": "Oferta/catálogo do Bar", "owner_context": "inventory", "rule_refs": ["R-050", "R-051", "R-093"]}
+      ]
+    },
+    {
+      "bounded_context": "ticketing",
+      "owns": [
+        {"fact": "Lotes, preço, capacidade e reserva de vaga", "rule_refs": ["R-030", "R-031", "R-032", "R-033"]},
+        {"fact": "Ticket, limite por customer, cortesia e pulseira/check-in", "rule_refs": ["R-034", "R-037", "R-039"]},
+        {"fact": "Invite, requiresInvite e Promoter", "rule_refs": ["R-035", "R-036", "R-083", "R-114"]},
+        {"fact": "Emissão presencial pelo Manager", "rule_refs": ["R-038", "R-040"]}
+      ],
+      "references": [
+        {"fact": "Operation EVENT e seu Manager/Doorman", "owner_context": "partner", "rule_refs": ["R-020", "R-039", "R-040", "R-117"]},
+        {"fact": "Customer/CPF", "owner_context": "auth", "rule_refs": ["R-034", "R-035", "R-040"]},
+        {"fact": "Order da compra de Ticket", "owner_context": "order", "rule_refs": ["R-040", "R-041"]},
+        {"fact": "Cobrança PIX/cartão e Seller", "owner_context": "payment", "rule_refs": ["R-033", "R-040", "R-041", "R-111"]}
+      ]
+    },
+    {
+      "bounded_context": "inventory",
+      "owns": [
+        {"fact": "SKU, oferta do Bar, preço, estoque e disponibilidade", "rule_refs": ["R-050", "R-051", "R-052", "R-093"]}
+      ],
+      "references": [
+        {"fact": "Bar ao qual a oferta pertence", "owner_context": "partner", "rule_refs": ["R-010", "R-050", "R-051", "R-093"]}
+      ]
+    },
+    {
+      "bounded_context": "order",
+      "owns": [
+        {"fact": "Ficha pré-cobrança", "rule_refs": ["R-053", "R-054", "R-092"]},
+        {"fact": "Order de consumo, checkout, caixa e fila pós-pagamento", "rule_refs": ["R-055", "R-056", "R-057", "R-058", "R-092"]},
+        {"fact": "Order da compra de Ticket", "rule_refs": ["R-041"]}
+      ],
+      "references": [
+        {"fact": "Bar e Operation dona", "owner_context": "partner", "rule_refs": ["R-055", "R-111", "R-116"]},
+        {"fact": "Oferta e estoque", "owner_context": "inventory", "rule_refs": ["R-050", "R-051", "R-093"]},
+        {"fact": "Ticket/lote e reserva de vaga", "owner_context": "ticketing", "rule_refs": ["R-032", "R-040", "R-041"]},
+        {"fact": "Cobrança", "owner_context": "payment", "rule_refs": ["R-055", "R-056", "R-059"]}
+      ]
+    },
+    {
+      "bounded_context": "payment",
+      "owns": [
+        {"fact": "Seller IOPay e cadastro fiscal PF/PJ", "rule_refs": ["R-006", "R-007", "R-008", "R-091"]},
+        {"fact": "Wallet, cartão, PIX, saldo, customer IOPay e cobrança", "rule_refs": ["R-009", "R-040", "R-041", "R-055", "R-056", "R-059", "R-091"]},
+        {"fact": "Conta bancária, saque e transferência", "rule_refs": ["R-094"]}
+      ],
+      "references": [
+        {"fact": "Partner dono e sellerId escolhido pela Operation", "owner_context": "partner", "rule_refs": ["R-008", "R-111", "R-113", "R-116"]},
+        {"fact": "Order a cobrar", "owner_context": "order", "rule_refs": ["R-041", "R-055", "R-056"]}
+      ]
+    },
+    {
+      "bounded_context": "auth",
+      "owns": [
+        {"fact": "Identidade, AccessUser, Google, OTP e JWT", "rule_refs": ["R-003", "R-080", "R-084", "R-090"]}
+      ],
+      "references": [
+        {"fact": "Vínculo da identidade ao Partner e ao Worker", "owner_context": "partner", "rule_refs": ["R-003", "R-080", "R-084", "R-117"]},
+        {"fact": "Invite por CPF", "owner_context": "ticketing", "rule_refs": ["R-035", "R-095", "R-114"]}
+      ]
+    },
+    {
+      "bounded_context": "realtime",
+      "owns": [
+        {"fact": "Atualização Socket.IO do token", "rule_refs": ["R-096"]}
+      ],
+      "references": [
+        {"fact": "Ficha/Order atualizada", "owner_context": "order", "rule_refs": ["R-096"]}
+      ]
+    }
+  ],
+  "slice_map": [
+    {
+      "execution_order": 1,
+      "slice": "partner_onboarding_foundation",
+      "scope": "Partner, vínculo de identidade, referências/lista de Sellers e pré-condições para criar Operation.",
+      "current_slice_relation": "PREREQUISITE",
+      "rule_refs": ["R-001", "R-002", "R-003", "R-004", "R-006", "R-007", "R-008", "R-022", "R-084", "R-111", "R-115"]
+    },
+    {
+      "execution_order": 2,
+      "slice": "operation_bar_v1",
+      "scope": "Operation + Bar, implementando ESTABLISHMENT primeiro e preservando o modelo de EVENT sem executar Ticketing.",
+      "current_slice_relation": "CURRENT",
+      "rule_refs": ["R-010", "R-011", "R-020", "R-021", "R-070", "R-071", "R-072", "R-073", "R-110", "R-112", "R-113", "R-115", "R-116"]
+    },
+    {
+      "execution_order": 3,
+      "slice": "operation_roster_cashier_v1",
+      "scope": "Roster por Operation e roles do v1; CASHIER fica no roster, enquanto transações de caixa continuam em order.",
+      "current_slice_relation": "CURRENT",
+      "rule_refs": ["R-057", "R-058", "R-080", "R-081", "R-082", "R-084", "R-085", "R-117"]
+    },
+    {
+      "execution_order": 4,
+      "slice": "ticketing_v2",
+      "scope": "EVENT operacional, lotes, reserva de capacidade, Invite/Promoter, Ticket, cortesia, porta e emissão D3.",
+      "current_slice_relation": "NEXT",
+      "rule_refs": ["R-012", "R-020", "R-030", "R-031", "R-032", "R-033", "R-034", "R-035", "R-036", "R-037", "R-039", "R-040", "R-041", "R-072", "R-073", "R-083", "R-112", "R-114", "R-116"]
+    },
+    {
+      "execution_order": "INDEPENDENT_EXTERNAL",
+      "slice": "external_context_contracts",
+      "scope": "Fatos pertencentes a auth, payment, order, inventory e realtime; partner implementa somente as referências explicitamente atribuídas a ele.",
+      "current_slice_relation": "EXTERNAL",
+      "rule_refs": ["R-003", "R-008", "R-009", "R-041", "R-050", "R-051", "R-052", "R-053", "R-054", "R-055", "R-056", "R-057", "R-058", "R-059", "R-090", "R-091", "R-092", "R-093", "R-094", "R-096"]
+    },
+    {
+      "execution_order": "NEVER",
+      "slice": "legacy_exclusions",
+      "scope": "Bugs e comportamentos explicitamente rejeitados; não são fatias de implementação.",
+      "current_slice_relation": "NON_REQUIREMENT",
+      "rule_refs": ["R-005", "R-009", "R-023", "R-024", "R-038", "R-070", "R-073", "R-095", "R-100", "R-102", "R-103", "R-104"]
+    }
+  ],
+  "catalog_inconsistencies_preserved": [
+    {
+      "issue": "R-031 mantém a pergunta sobre o significado de zero lote ativo, embora a validação final diga que não há perguntas abertas.",
+      "resolution": "UNKNOWN",
+      "rule_refs": ["R-031"]
+    },
+    {
+      "issue": "R-082 registra expirationDate, mas o legado não a valida e o catálogo não define a semântica alvo.",
+      "resolution": "UNKNOWN",
+      "rule_refs": ["R-082"]
+    },
+    {
+      "issue": "R-033 fixa o preço da compra no lote ativo, mas excepciona o fluxo presencial de R-040; a origem do valor no registro já-pago não foi definida.",
+      "resolution": "UNKNOWN",
+      "rule_refs": ["R-033", "R-040"]
+    },
+    {
+      "issue": "R-036 registra bônus e cortesia do Promoter apenas em rota _old comentada, sem decisão alvo específica.",
+      "resolution": "UNKNOWN",
+      "rule_refs": ["R-036"]
+    },
+    {
+      "issue": "R-050/R-051 descrevem ofertas legadas por Shop/Party; decisões posteriores fixam oferta do Bar em inventory e anexo sem cópia.",
+      "resolution": "CANONICALIZED_ONLY_BY_EXPLICIT_LATER_RULES",
+      "rule_refs": ["R-050", "R-051", "R-093", "R-112", "R-116"]
+    }
+  ]
+}

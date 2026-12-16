@@ -1,0 +1,43 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type Health {
+  checkedAt: DateTime!
+  dependencies: [HealthDependency!]!
+
+  """
+  Profundidade da DLQ terminal (tap-eda.dlq). Null quando não foi possível consultar o broker.
+  """
+  dlqDepth: Int
+
+  """Nome canônico do serviço (ex.: 'partner')"""
+  service: String!
+
+  """'ok' se todas as dependências estão up, 'degraded' caso contrário"""
+  status: String!
+
+  """Uptime do processo em segundos"""
+  uptimeSeconds: Int!
+}
+
+type HealthDependency {
+  """Mensagem de erro quando down"""
+  details: String
+
+  """ex.: 'rabbitmq', 'postgres'"""
+  name: String!
+
+  """'up' | 'down'"""
+  status: String!
+}
+
+type Query {
+  """Health check do serviço"""
+  health: Health!
+}

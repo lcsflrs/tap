@@ -13,6 +13,8 @@ const procs: DevProc[] = [
   { name: "inventory", cwd: "repos/inventory", script: debugMode ? "start:debug" : "start:dev", inspectPort: 9231 },
   { name: "api-gateway", cwd: "repos/api-gateway", script: debugMode ? "start:debug" : "start:dev", inspectPort: 9232 },
   { name: "realtime", cwd: "repos/realtime", script: debugMode ? "start:debug" : "start:dev", inspectPort: 9233 },
+  { name: "auth", cwd: "repos/auth", script: debugMode ? "start:debug" : "start:dev", inspectPort: 9234 },
+  { name: "partner", cwd: "repos/partner", script: debugMode ? "start:debug" : "start:dev", inspectPort: 9235 },
   { name: "webclient", cwd: "repos/webclient", script: "dev" },
 ];
 

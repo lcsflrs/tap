@@ -12,6 +12,7 @@
   --border: oklch(0.922 0 0);
   --code-bg: #f4f3ec;
   --brand: #b85cfa;
+  --success: #2c6f0d;
   --accent: oklch(0.97 0 0);
   --accent-bg: color-mix(in srgb, var(--brand) 10%, transparent);
   --accent-border: color-mix(in srgb, var(--brand) 50%, transparent);
@@ -196,6 +197,7 @@ code {
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-brand: var(--brand);
+  --color-success: var(--success);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -266,5 +268,121 @@ code {
   /* Em @layer base para utilities (mt-*, etc.) poderem sobrescrever */
   p {
     margin: 0;
+  }
+}
+
+.anim-bg-gradient {
+  background: linear-gradient(19deg, #21d4fd 0%, #b721ff 100%);
+  background-size: 400% 400%;
+  animation: tap-gradient 25s ease infinite;
+}
+
+@keyframes tap-gradient {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.arrow {
+  position: absolute;
+  top: 48%;
+  left: 90%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  pointer-events: none;
+}
+
+.arrow span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: -5px;
+  border-right: 2px solid white;
+  border-bottom: 2px solid white;
+  transform: rotate(45deg);
+  animation: tap-arrow 2s infinite;
+}
+
+.arrow span:nth-child(2) {
+  animation-delay: -0.2s;
+}
+
+@keyframes tap-arrow {
+  0% {
+    opacity: 0;
+    transform: rotate(45deg) translate(-3px, -3px);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(45deg) translate(10px, 10px);
+  }
+}
+
+@keyframes qr-ripple-touch {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qr-ripple-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes qr-ripple-success {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bounce-in {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(0.92);
+  }
+  80% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
   }
 }

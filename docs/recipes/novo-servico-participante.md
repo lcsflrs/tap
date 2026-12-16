@@ -83,7 +83,7 @@ O `build` da raiz roda `kernel` e `contracts` **antes** dos serviços Nest — m
 `repos/<serviço>/prisma/schema.prisma`. Use [`repos/inventory/prisma/schema.prisma`](../../repos/inventory/prisma/schema.prisma) como molde: ele tem exatamente os quatro blocos obrigatórios.
 
 1. **Agregado(s) de estado** — `id String @id @default(uuid())`, timestamps, enum de status.
-2. **`<Aggregate>DomainEvent`** — event store append-only. Obrigatório: `@@unique([aggregateId, aggregateVersion])`. O kernel usa esse índice para calcular `nextVersion`.
+2. **`<Aggregate>DomainEvent`** — event store append-only. Obrigatório: `@@unique([aggregateType, aggregateId, aggregateVersion])`. Em schemas com um único tipo de aggregate, `@@unique([aggregateId, aggregateVersion])` é equivalente. O kernel usa `aggregateType + aggregateId` para calcular `nextVersion`.
 3. **`MessageOutbox`** + `enum OutboxStatus { PENDING PUBLISHED FAILED }` — obrigatório `@@index([status, createdAt])`, que é o índice do polling do worker. Os campos precisam bater com o delegate esperado pelo kernel (`routingKey`, `envelope`, `status`, `attempts`, `lastError`, `correlationId`, `causationId`, `createdAt`, `publishedAt`, `domainEventId`).
 4. **`ProcessedInboundEvent`** — `eventId String @id`, `eventType`, `processedAt`. É a tabela do dedupe at-least-once; obrigatória em qualquer serviço que consome eventos.
 

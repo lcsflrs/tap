@@ -1,5 +1,7 @@
 import { NestFactory } from '@nestjs/core';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import 'dotenv/config';
+import { resolvePaymentProtoPath } from '@tap/contracts/proto-path';
 import { AppModule } from './app.module';
 
 function isLocalDevOrigin(origin: string): boolean {
@@ -8,6 +10,18 @@ function isLocalDevOrigin(origin: string): boolean {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  const grpcUrl = process.env.PAYMENT_GRPC_URL ?? '0.0.0.0:50054';
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.GRPC,
+    options: {
+      package: 'tap.payment.v1',
+      protoPath: resolvePaymentProtoPath(),
+      url: grpcUrl,
+      loader: { keepCase: false, enums: String },
+    },
+  });
+
   app.enableCors({
     origin: (requestOrigin, callback) => {
       if (!requestOrigin) {
@@ -28,6 +42,7 @@ async function bootstrap() {
       'apollo-require-preflight',
     ],
   });
+  await app.startAllMicroservices();
   await app.listen(Number(process.env.PORT ?? 4003));
 }
 bootstrap();

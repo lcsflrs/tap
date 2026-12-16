@@ -84,6 +84,7 @@ export class DomainEventPublisher {
   ): Promise<void> {
     const payload = event.toPayload() as Record<string, unknown>;
     const aggregateVersion = await this.eventStore.nextVersion(
+      event.aggregateType,
       event.aggregateId,
     );
 

@@ -48,7 +48,7 @@ mutation {
 1. `order.pullDomainEvents()` copia e esvazia (`commit()`) a fila interna.
 2. Gera `correlationId` novo (já que `context.correlationId` foi omitido).
 3. Para cada evento, chama `persistAndEnqueue`:
-   - `aggregateVersion = eventStore.nextVersion(aggregateId)` → `SELECT ... ORDER BY aggregateVersion DESC LIMIT 1` e `+1`.
+   - `aggregateVersion = eventStore.nextVersion(aggregateType, aggregateId)` → `SELECT ... WHERE aggregateType = ... AND aggregateId = ... ORDER BY aggregateVersion DESC LIMIT 1` e `+1`.
    - `eventStore.append(...)` → `INSERT INTO OrderDomainEvent`.
    - `envelope = buildDomainEventEnvelope(...)` com `eventId`, `eventType`, `producer`, `correlationId`, `payload`, etc.
    - `outbox.enqueue(...)` → `INSERT INTO MessageOutbox (status=PENDING)`.
@@ -95,7 +95,7 @@ A re-entrega após retry **não** passa pelo exchange principal (evita re-exibir
 | I1 | Um evento **nunca** é publicado sem ter sido persistido no event store. | Mesma transação: append + enqueue + save. |
 | I2 | Uma linha `MessageOutbox` **nunca** fica órfã de evento. | `domainEventId` conecta; FK `SetNull` preserva outbox se stream for removido. |
 | I3 | `eventId` é estável em toda a cadeia (stream → outbox → broker → consumer). | Reuso do `randomUUID` gerado no `DomainEvent`. |
-| I4 | `aggregateVersion` é monotônico e único por `aggregateId`. | Constraint `@@unique([aggregateId, aggregateVersion])` em Prisma. |
+| I4 | `aggregateVersion` é monotônico e único por `(aggregateType, aggregateId)`. | Constraint canônica `@@unique([aggregateType, aggregateId, aggregateVersion])` em Prisma; em streams de tipo único, `(aggregateId, aggregateVersion)` é equivalente. |
 | I5 | Ordem de publicação por fluxo é `createdAt` da outbox. | `orderBy: { createdAt: 'asc' }` no worker. **Não é** ordem global estrita — diferentes aggregateIds competem; use `correlationId` para narrar um fluxo. |
 | I6 | `correlationId` rastreia um fluxo de ponta a ponta. | Gerado no publisher, gravado em todos os envelopes subsequentes e na outbox. Query `eventTimeline(correlationId)` lê a outbox. |
 

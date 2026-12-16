@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package tap.payment.v1;
+
+enum DefaultPaymentMethod {
+  DEFAULT_PAYMENT_METHOD_UNSPECIFIED = 0;
+  CARD = 1;
+  BALANCE = 2;
+}
+
+message CreditCard {
+  string id = 1;
+  string card_id = 2;
+  string card_token = 3;
+  string first4_digits = 4;
+  string last4_digits = 5;
+  string card_brand = 6;
+  string expiration_month = 7;
+  string expiration_year = 8;
+  string holder_name = 9;
+  bool authenticated = 10;
+}
+
+message AddCreditCardRequest {
+  int32 customer_id = 1;
+  string card_token = 2;
+  string provider_card_id = 3;
+  string first4_digits = 4;
+  string last4_digits = 5;
+  string card_brand = 6;
+  string expiration_month = 7;
+  string expiration_year = 8;
+  string holder_name = 9;
+  string provider = 10;
+  string buyer_email = 11;
+  string buyer_name = 12;
+  string taxpayer_id = 13;
+  string phone_number = 14;
+}
+
+message AddCreditCardResponse {
+  CreditCard card = 1;
+}
+
+message CustomerIdRequest {
+  int32 customer_id = 1;
+}
+
+message ListCreditCardsResponse {
+  repeated CreditCard credit_cards = 1;
+  optional string default_card_id = 2;
+}
+
+message GetDefaultCreditCardResponse {
+  optional CreditCard card = 1;
+}
+
+message SetDefaultPaymentMethodRequest {
+  int32 customer_id = 1;
+  DefaultPaymentMethod payment_method = 2;
+  optional string card_id = 3;
+}
+
+message SetDefaultPaymentMethodResponse {
+  DefaultPaymentMethod payment_method = 1;
+  optional string default_card_id = 2;
+}
+
+message GetWalletInfoResponse {
+  int32 balance_in_cents = 1;
+  DefaultPaymentMethod default_payment_method = 2;
+}
+
+message AuthenticateCardRequest {
+  int32 customer_id = 1;
+  string card_id = 2;
+  int32 cents_amount = 3;
+}
+
+message AuthenticateCardResponse {
+  repeated CreditCard credit_cards = 1;
+}
+
+message CardTokenizationSessionResponse {
+  string access_token = 1;
+  int32 expires_in_seconds = 2;
+  string tokenize_url = 3;
+}
+
+service PaymentService {
+  rpc AddCreditCard(AddCreditCardRequest) returns (AddCreditCardResponse);
+  rpc ListCreditCards(CustomerIdRequest) returns (ListCreditCardsResponse);
+  rpc GetDefaultCreditCard(CustomerIdRequest) returns (GetDefaultCreditCardResponse);
+  rpc SetDefaultPaymentMethod(SetDefaultPaymentMethodRequest) returns (SetDefaultPaymentMethodResponse);
+  rpc GetWalletInfo(CustomerIdRequest) returns (GetWalletInfoResponse);
+  rpc AuthenticateCard(AuthenticateCardRequest) returns (AuthenticateCardResponse);
+  rpc GetCardTokenizationSession(CustomerIdRequest) returns (CardTokenizationSessionResponse);
+}

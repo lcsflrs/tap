@@ -39,10 +39,6 @@ const CONSUMERS = [
 
 @Module({
   imports: [CqrsModule, InfrastructureModule],
-  providers: [
-    DomainEventPublisher,
-    ...HANDLERS,
-    ...CONSUMERS,
-  ],
+  providers: [DomainEventPublisher, ...HANDLERS, ...CONSUMERS],
 })
 export class SagaModule {}

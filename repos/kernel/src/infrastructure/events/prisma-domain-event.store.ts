@@ -86,11 +86,14 @@ export class PrismaDomainEventStore extends DomainEventStore {
 
 
 
-  async nextVersion(aggregateId: string): Promise<number> {
+  async nextVersion(
+    aggregateType: string,
+    aggregateId: string,
+  ): Promise<number> {
 
     const last = await this.delegate.findFirst({
 
-      where: { aggregateId },
+      where: { aggregateType, aggregateId },
 
       orderBy: { aggregateVersion: 'desc' },
 

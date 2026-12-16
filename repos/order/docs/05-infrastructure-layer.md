@@ -93,7 +93,7 @@ export class OrderPrismaRepository extends OrderRepository {
 
 - Implementa `DomainEventStore` usando o model `OrderDomainEvent` (por ora).
 - `append` insere com o `eventId` vindo do domínio (reuso obrigatório).
-- `nextVersion(aggregateId)` faz `findFirst` por `aggregateVersion desc` e soma 1. A unicidade é garantida pela constraint `(aggregateId, aggregateVersion)` no Prisma — se duas escritas concorrentes tentarem a mesma versão, uma falha e é retentada.
+- `nextVersion(aggregateType, aggregateId)` filtra pelos dois identificadores, faz `findFirst` por `aggregateVersion desc` e soma 1. A unicidade canônica é garantida pela constraint `(aggregateType, aggregateId, aggregateVersion)` no Prisma — se duas escritas concorrentes tentarem a mesma versão, uma falha e é retentada. Schemas com um único tipo de aggregate podem manter a constraint equivalente `(aggregateId, aggregateVersion)`.
 - **Nota arquitetural:** o model está acoplado à tabela `OrderDomainEvent` com FK para `Order`. A promoção para um `DomainEventLog` genérico é prevista; quando acontecer, só muda o delegate Prisma aqui — o contrato `DomainEventStore` e o publisher **não** mudam.
 
 ## Outbox

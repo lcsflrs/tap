@@ -9,6 +9,8 @@ const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const generatedDir = join(packageRoot, 'src', 'generated');
 const protoPath = join(packageRoot, 'proto');
 const orderProto = join(protoPath, 'order', 'v1', 'order.proto');
+const authProto = join(protoPath, 'auth', 'v1', 'auth.proto');
+const paymentProto = join(protoPath, 'payment', 'v1', 'payment.proto');
 
 const protocBin = require.resolve('@protobuf-ts/protoc/protoc.js');
 const tsProtoPlugin = join(
@@ -35,6 +37,8 @@ execFileSync(
     '--ts_proto_opt=nestJs=true,snakeToCamel=true,stringEnums=true,outputServices=grpc-js,outputClientImpl=false,outputEncodeMethods=false,outputJsonMethods=false,useExactTypes=false,esModuleInterop=true',
     `--proto_path=${protoPath}`,
     orderProto,
+    authProto,
+    paymentProto,
   ],
   {
     cwd: packageRoot,

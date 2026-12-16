@@ -1,0 +1,114 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Partner {
+  id                   String   @id @default(uuid())
+  authSubjectId        String
+  onboardingApprovalId String   @unique(map: "Partner_onboardingApprovalId_key")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  operations Operation[]
+  sellers    PartnerSeller[]
+
+  @@index([authSubjectId], map: "Partner_authSubjectId_idx")
+}
+
+model PartnerSeller {
+  partnerId      String
+  sellerId       String
+  confirmationId String
+  createdAt      DateTime @default(now())
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+
+  @@id([partnerId, sellerId])
+}
+
+model Operation {
+  id        String        @id @default(uuid())
+  partnerId String
+  name      String
+  kind      OperationKind
+  sellerId  String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  bars    Bar[]
+
+  @@unique([partnerId, name], map: "Operation_partnerId_name_key")
+  @@index([partnerId], map: "Operation_partnerId_idx")
+}
+
+model Bar {
+  id                     String                 @id @default(uuid())
+  ownerOperationId       String
+  chargeActivationStatus ChargeActivationStatus @default(NOT_ACTIVATED_FOR_CHARGING)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  ownerOperation Operation @relation(fields: [ownerOperationId], references: [id], onDelete: Restrict)
+
+  @@index([ownerOperationId], map: "Bar_ownerOperationId_idx")
+}
+
+model PartnerDomainEvent {
+  id               String   @id @default(uuid())
+  aggregateType    String
+  aggregateId      String
+  aggregateVersion Int
+  eventType        String
+  eventVersion     Int      @default(1)
+  payload          Json
+  occurredAt       DateTime @default(now())
+
+  outboxMessages MessageOutbox[]
+
+  @@unique([aggregateType, aggregateId, aggregateVersion], map: "PartnerDomainEvent_stream_version_key")
+  @@index([aggregateType, aggregateId, occurredAt], map: "PartnerDomainEvent_stream_occurredAt_idx")
+  @@index([eventType])
+}
+
+model MessageOutbox {
+  id            String       @id @default(uuid())
+  domainEventId String?
+  routingKey    String
+  envelope      Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  lastError     String?
+  correlationId String
+  causationId   String?
+  createdAt     DateTime     @default(now())
+  publishedAt   DateTime?
+
+  domainEvent PartnerDomainEvent? @relation(fields: [domainEventId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([correlationId])
+  @@index([routingKey])
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+enum OperationKind {
+  ESTABLISHMENT
+  EVENT
+}
+
+enum ChargeActivationStatus {
+  NOT_ACTIVATED_FOR_CHARGING
+  ACTIVATED_FOR_CHARGING
+}

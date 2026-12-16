@@ -53,19 +53,30 @@ No tap-web, `localStorage.purchaseHistory` ordena itens **por frequência de com
 
 No Vite atual a ordem ainda é a do mock/categoria. **Quando houver histórico real**, reaplicar: mais comprados primeiro na faixa horizontal.
 
-## O que implementar a seguir (ordem)
+## Fluxo store (em andamento)
 
-Ordem sugerida a partir do que o catálogo/carrinho já ensinou — do mais próximo do fluxo feliz ao restante do P0:
+Port do fluxo legado documentado em `tap-web/docs/fluxo-store-gerar-ficha.md`:
+
+| Peça | Onde |
+|------|------|
+| CTA **Gerar Ficha** + guards | `CatalogPage` + `CatalogFooter` |
+| Auth Google + pendent-data | `features/auth/` |
+| Escolha/confirmação pagamento + create-order | `features/payment/` |
+| Checkout QR + Socket.IO `update_order` | `#/store/checkout` |
+| Cliente REST Tap | `shared/api/tap/` |
+
+Env: `VITE_TAP_API_URL`, `VITE_GOOGLE_CLIENT_ID`, `VITE_TAP_ENVIRONMENT`.
+
+## O que implementar a seguir (ordem)
 
 | # | Item | Por quê agora |
 |---|------|----------------|
-| 1 | CTA no `CartSheet` → criar pedido (GraphQL / fluxo `#/cadastrar`) | Carrinho já tem linhas + total; falta fechar o loop |
-| 2 | Feedback pós-pedido (toast / ir ao monitor) | Valida a saga EDA ponta a ponta |
-| 3 | Ordenação por `purchaseHistory` (ou equivalente) | Legado já prova que melhora o “o que pedir primeiro” |
-| 4 | Auth + payment token (P0 docs) | Só depois do loop catálogo → pedido estável |
-| 5 | Checkout QR + WebSocket | Depende de auth/pagamento |
+| 1 | Ordenação por `purchaseHistory` | Legado já grava no checkout `paid` |
+| 2 | Wallet page (`#/store/wallet`) | Saldo/PIX/cartões fora do modal |
+| 3 | QR PIX visual no add-balance | Hoje: copia-e-cola |
+| 4 | Paridade visual CreditCard preview | Add card simplificado |
 
-Detalhe P0 completo: [prioridades.md](../prioridades.md).
+Detalhe P0/P2: [prioridades.md](../prioridades.md).
 
 ## Referências de código
 

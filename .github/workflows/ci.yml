@@ -35,10 +35,14 @@ jobs:
           DATABASE_URL="$DATABASE_URL_ORDER" bun run --cwd repos/order prisma:validate
           DATABASE_URL="$DATABASE_URL_PAYMENT" bun run --cwd repos/payment prisma:validate
           DATABASE_URL="$DATABASE_URL_INVENTORY" bun run --cwd repos/inventory prisma:validate
+          DATABASE_URL="$DATABASE_URL_AUTH" bun run --cwd repos/auth prisma:validate
+          DATABASE_URL="$DATABASE_URL_PARTNER" bun run --cwd repos/partner prisma:validate
         env:
           DATABASE_URL_ORDER: postgresql://ci:ci@localhost:5432/tap?schema=orders
           DATABASE_URL_PAYMENT: postgresql://ci:ci@localhost:5432/tap?schema=payment
           DATABASE_URL_INVENTORY: postgresql://ci:ci@localhost:5432/tap?schema=inventory
+          DATABASE_URL_AUTH: postgresql://ci:ci@localhost:5432/tap?schema=auth
+          DATABASE_URL_PARTNER: postgresql://ci:ci@localhost:5432/tap?schema=partner
 
       - run: bun run format:check
 

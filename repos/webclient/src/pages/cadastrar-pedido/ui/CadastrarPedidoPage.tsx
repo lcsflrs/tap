@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import type { CreatedOrderDto, OrderFormPayload, OrderItemForm } from "@/entities/order/model/types";
 import { orderStatusLabel } from "@/features/monitor/lib/event-labels";
 import {

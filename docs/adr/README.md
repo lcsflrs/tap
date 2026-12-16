@@ -2,7 +2,7 @@
 
 Registro das decisões arquiteturais aceitas no **tap-eda**. Cada ADR documenta o *porquê* de escolhas que podem parecer inconsistências para quem lê o código sem contexto.
 
-Para padrões de implementação (handlers, outbox, camadas), use o docset canônico em [`repos/order/docs/`](../repos/order/docs/README.md).
+Para padrões de implementação (handlers, outbox, camadas), use o docset canônico em [`repos/order/docs/`](../../repos/order/docs/README.md).
 
 | ADR | Decisão | Status |
 |-----|---------|--------|
@@ -12,6 +12,9 @@ Para padrões de implementação (handlers, outbox, camadas), use o docset canô
 | [ADR-004](./ADR-004-kernel-compartilhado.md) | Kernel compartilhado (`@tap/kernel`) entre write-models | Aceito |
 | [ADR-005](./ADR-005-at-least-once-dedupe-eventid.md) | Entrega at-least-once com dedupe por `eventId` | Aceito |
 | [ADR-006](./ADR-006-api-gateway-bff-puro.md) | `api-gateway` é BFF puro (sem domínio, sem broker) | Aceito |
+| [ADR-007](./ADR-007-auth-identity-sync.md) | `auth` é identity síncrono (gRPC), não participante da saga | Aceito |
+| [ADR-008](./ADR-008-payment-wallet-sync.md) | `payment` expõe wallet síncrono (gRPC) além da saga | Aceito |
+| [ADR-009](./ADR-009-partner-operation-bar.md) | `partner` será o serviço híbrido de Operation, Bar e roster | Aceito — condicionado a P-01–P-05 |
 
 ## Como registrar uma nova decisão
 

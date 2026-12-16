@@ -125,7 +125,7 @@ Qualquer agregado que siga o padrão satisfaz automaticamente.
 
 Para cada evento pendente, o publisher:
 
-1. `nextVersion = eventStore.nextVersion(aggregateId)`.
+1. `nextVersion = eventStore.nextVersion(aggregateType, aggregateId)`.
 2. `eventStore.append({ eventId, aggregateType, aggregateId, aggregateVersion: nextVersion, eventType, eventVersion, payload, occurredAt })`.
 3. Monta envelope com `buildDomainEventEnvelope(...)` reaproveitando `eventId`.
 4. `outbox.enqueue({ domainEventId: eventId, routingKey: event.eventType, envelope, correlationId, causationId })`.

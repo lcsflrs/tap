@@ -10,11 +10,21 @@
       "types": "./dist/order/v1/index.d.ts",
       "default": "./dist/order/v1/index.js"
     },
+    "./auth/v1": {
+      "types": "./dist/auth/v1/index.d.ts",
+      "default": "./dist/auth/v1/index.js"
+    },
+    "./payment/v1": {
+      "types": "./dist/payment/v1/index.d.ts",
+      "default": "./dist/payment/v1/index.js"
+    },
     "./proto-path": {
       "types": "./dist/proto-path.d.ts",
       "default": "./dist/proto-path.js"
     },
-    "./proto/order/v1/order.proto": "./proto/order/v1/order.proto"
+    "./proto/order/v1/order.proto": "./proto/order/v1/order.proto",
+    "./proto/auth/v1/auth.proto": "./proto/auth/v1/auth.proto",
+    "./proto/payment/v1/payment.proto": "./proto/payment/v1/payment.proto"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",

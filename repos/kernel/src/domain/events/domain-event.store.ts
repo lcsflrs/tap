@@ -6,7 +6,8 @@
  *
  * A unicidade por agregado é garantida via constraint
  * `(aggregateType, aggregateId, aggregateVersion)` na infraestrutura, e
- * `aggregateVersion` deve ser monotonicamente crescente por `aggregateId`.
+ * `aggregateVersion` deve ser monotonicamente crescente por
+ * `(aggregateType, aggregateId)`.
  *
  * Usado para auditoria / replay e como fonte da verdade dos eventos emitidos.
  */
@@ -25,5 +26,8 @@ export type AppendDomainEventInput = {
 export abstract class DomainEventStore {
   abstract append(input: AppendDomainEventInput): Promise<void>;
   /** Retorna a próxima versão disponível para o agregado informado. */
-  abstract nextVersion(aggregateId: string): Promise<number>;
+  abstract nextVersion(
+    aggregateType: string,
+    aggregateId: string,
+  ): Promise<number>;
 }

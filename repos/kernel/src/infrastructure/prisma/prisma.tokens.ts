@@ -3,7 +3,8 @@ export const DOMAIN_EVENT_DELEGATE = Symbol('DOMAIN_EVENT_DELEGATE');
 export type DomainEventDelegateName =
   | 'orderDomainEvent'
   | 'paymentDomainEvent'
-  | 'inventoryDomainEvent';
+  | 'inventoryDomainEvent'
+  | 'partnerDomainEvent';
 
 export const KERNEL_PRISMA_CLIENT = Symbol('KERNEL_PRISMA_CLIENT');
 

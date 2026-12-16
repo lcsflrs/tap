@@ -8,17 +8,19 @@ Monorepo de um sistema event-driven de e-commerce. Cada pasta em `repos/` é um 
 
 ```
 repos/
-├── api-gateway/      # BFF GraphQL (porta 4001). Sem DB, sem broker: delega writes/reads ao order via gRPC.
+├── api-gateway/      # BFF GraphQL (porta 4001). Sem DB, sem broker: delega writes/reads ao order/auth/payment via gRPC.
+├── auth/             # Identity síncrono (porta 4006, gRPC :50053). OTP email + Google. Sem RabbitMQ/outbox (ADR-007).
 ├── contracts/        # Contratos protobuf compartilhados (@tap/contracts). Fonte: repos/contracts/proto/.
 ├── kernel/           # Scaffolding EDA compartilhado (@tap/kernel). Outbox, envelope, VOs, adapters Prisma/RabbitMQ.
 ├── order/            # Orquestrador da saga (porta 4002). GraphQL + CQRS + Outbox + Prisma. Emite comandos order.* e reage a fatos.
-├── payment/          # Consome order.payment-requested, emite payment.approved / payment.failed.
+├── payment/          # Saga (order.payment-requested) + wallet síncrono (gRPC :50054). Ver ADR-008.
 ├── inventory/        # Consome order.inventory-*-requested, emite inventory.reserved / confirmed / released / failed.
+├── partner/          # Operation + Bar (porta 4007; gRPC reservada :50055). Write-model híbrido, fora da saga de Order.
 ├── realtime/         # Fan-out de eventos para o webclient (WebSocket/SSE).
 └── webclient/        # Frontend (React + Vite).
 ```
 
-O `api-gateway` é apenas um Backend-for-Frontend: expõe GraphQL ao webclient e encaminha operações síncronas ao `order` via gRPC (`ORDER_GRPC_URL`, porta padrão `50052`). Toda regra de negócio, persistência e publicação de eventos vive em `order/` (e análogos nos demais serviços backend). O `order` mantém GraphQL em `:4002` para health poll do `realtime` e debug local.
+O `api-gateway` é apenas um Backend-for-Frontend: expõe GraphQL ao webclient e encaminha operações síncronas ao `order` via gRPC (`ORDER_GRPC_URL`, porta padrão `50052`), ao `auth` (`AUTH_GRPC_URL`, `:50053`) e ao `payment` (`PAYMENT_GRPC_URL`, `:50054`). A fronteira futura com `partner` usa `PARTNER_GRPC_URL` (`:50055`). Toda regra de negócio, persistência e publicação de eventos vive no serviço de domínio correspondente. O `order` mantém GraphQL em `:4002` para health poll do `realtime` e debug local. O `auth` é identity síncrono (ver [ADR-007](./docs/adr/ADR-007-auth-identity-sync.md)). Wallet/cartão no `payment` é síncrono (ver [ADR-008](./docs/adr/ADR-008-payment-wallet-sync.md)). Operation + Bar pertencem ao `partner` (ver [ADR-009](./docs/adr/ADR-009-partner-operation-bar.md)).
 
 ## Stack comum dos serviços backend
 
@@ -31,13 +33,15 @@ O `api-gateway` é apenas um Backend-for-Frontend: expõe GraphQL ao webclient e
 
 ## Onde está a verdade sobre os padrões do projeto
 
+Para continuar Operation + Bar, leia também [`docs/partner/operation-bar-progress.md`](./docs/partner/operation-bar-progress.md). Esse registro identifica o ponto verificado, evidências, gates pendentes e a próxima ação. Ao concluir uma etapa, atualize-o com arquivos, regras R-XXX, validações executadas e pendências. O packet, o modelo aprovado e o passo selecionado continuam sendo as fontes de requisitos.
+
 A documentação autoritativa dos padrões (arquitetura, camadas, eventos, outbox, convenções e receitas) está em:
 
 ### [`repos/order/docs/`](./repos/order/docs/README.md)
 
 Decisões arquiteturais aceitas (o *porquê* de escolhas que parecem inconsistências) estão em [`docs/adr/`](./docs/adr/README.md). Procedimentos que atravessam repositórios (como criar um serviço participante novo) estão em [`docs/recipes/`](./docs/recipes/README.md).
 
-Esse docset foi escrito especificamente para ser lido por LLMs. **Leia-o integralmente** antes de gerar código em qualquer serviço backend deste monorepo — as decisões são **comuns** a todos os serviços Nest de write-model (order, payment, inventory, realtime), com variações apenas de contexto. O `api-gateway` não segue esse padrão: é BFF puro, sem DB, sem broker, sem CQRS.
+Esse docset foi escrito especificamente para ser lido por LLMs. **Leia-o integralmente** antes de gerar código em qualquer serviço backend deste monorepo — as decisões são **comuns** aos serviços Nest de write-model (`order`, `payment`, `inventory` e `partner`), com variações apenas de contexto. O `api-gateway` não segue esse padrão: é BFF puro, sem DB, sem broker, sem CQRS.
 
 Ordem recomendada de leitura:
 
@@ -70,14 +74,14 @@ Se você é um agente e está com pouco tempo de contexto, garanta pelo menos es
 
 ```bash
 bun install              # na raiz — instala todos os membros do workspace (não rode por repo)
-bun run prisma:generate  # gera clients Prisma (order, payment, inventory)
+bun run prisma:generate  # gera clients Prisma dos serviços persistentes
 ```
 
 Após o clone:
 
-1. Copie `.env.example` → `.env` em `api-gateway`, `order`, `payment`, `inventory`, `realtime` e `webclient`.
+1. Copie `.env.example` → `.env` nos serviços que expõem esse arquivo, incluindo `partner`.
 2. `bun run dev:up` — Postgres + RabbitMQ via Docker Compose.
-3. `bun run db:migrate` — migrations coordenadas (order → payment → inventory).
+3. `bun run db:migrate` — migrations coordenadas de todos os schemas.
 4. `bun run dev:all` — sobe todos os serviços no host.
 
 **Não** rodar `bun install` dentro de `repos/<serviço>` — o lockfile canônico é o `bun.lock` da raiz.
@@ -86,26 +90,28 @@ Após o clone:
 
 ```bash
 bun install              # instala dependências de todos os workspaces
-bun run lint             # ESLint nos 8 membros (gate do CI — sem --fix)
-bun run lint:fix         # ESLint com correção automática nos 5 serviços Nest
-bun run typecheck        # tsc --noEmit nos 8 membros
-bun run prisma:validate  # prisma validate em order, payment, inventory
-bun run format:check     # prettier --check nos 5 serviços Nest
-bun run build            # build dos 8 membros (kernel → contracts → serviços)
-bun run test             # testes no kernel + 5 serviços Nest
+bun run lint             # ESLint nos membros do workspace (gate do CI — sem --fix)
+bun run lint:fix         # ESLint com correção automática nos serviços Nest
+bun run typecheck        # tsc --noEmit nos membros do workspace
+bun run prisma:validate  # prisma validate nos serviços persistentes
+bun run format:check     # prettier --check nos serviços Nest
+bun run build            # build dos membros (kernel → contracts → serviços)
+bun run test             # testes no kernel + serviços Nest
 bun run kernel:build     # compila @tap/kernel para dist/ (pré-requisito dos write-models)
-bun run prisma:generate  # prisma generate em order, payment, inventory
+bun run prisma:generate  # prisma generate nos serviços persistentes
 
 bun run dev:up           # sobe Postgres + RabbitMQ (Docker Compose)
-bun run db:migrate       # migrations coordenadas nos três schemas
-bun run dev:all          # sobe os 6 serviços em paralelo (hot-reload)
-bun run dev:debug        # dev:all com Node inspector (portas 9229–9233)
+bun run db:migrate       # migrations coordenadas nos schemas
+bun run dev:all          # sobe todos os serviços em paralelo (hot-reload)
+bun run dev:debug        # dev:all com Node inspector (portas 9229–9235)
 
 bun dev:order            # sobe apenas o order (write-model) em watch mode (porta 4002)
 bun dev:api              # sobe o api-gateway (BFF) em watch mode (porta 4001)
-bun dev:payment          # sobe o payment em watch mode
+bun dev:payment          # sobe o payment em watch mode (porta 4003 / gRPC 50054)
 bun dev:inventory        # sobe o inventory em watch mode
 bun dev:realtime         # sobe o realtime em watch mode
+bun dev:auth             # sobe o auth (identity) em watch mode (porta 4006 / gRPC 50053)
+bun dev:partner          # sobe o partner em watch mode (porta 4007; gRPC reservada 50055)
 bun dev:webclient        # sobe o frontend (Vite)
 ```
 
@@ -119,13 +125,13 @@ Os serviços backend de write-model seguem o **mesmo** padrão (DDD + Hexagonal 
 
 - **Importe de `@tap/kernel`** — `domain` (VOs, `AggregateRoot`, `DomainEvent`, portas), `application` (envelope, `DomainEventPublisher`), `infrastructure` (adapters Prisma, outbox worker, RabbitMQ, `AllExceptionsFilter`). Nunca copie esses arquivos de `order/` para dentro de outro serviço.
 - **Implemente localmente só o contexto** — agregados e enums, `routing-keys.ts`, `*.event.ts` / `*.payload.ts`, porta e adapter do repositório, handlers, consumers, e o wiring (`prisma-kernel.module.ts`, `infrastructure.module.ts`).
-- O que varia entre serviços: quais agregados existem, quais eventos consome e emite, e o `PRODUCER` do envelope (`'order-service'`, `'payment-service'`, `'inventory-service'`).
+- O que varia entre serviços: quais agregados existem, quais eventos consome e emite, e o `PRODUCER` do envelope (`'order-service'`, `'payment-service'`, `'inventory-service'`, `'partner-service'`).
 
 Se um serviço parece divergir do docset, o desvio é intencional ou é bug — não "convirja por cópia". Consulte [`docs/adr/`](./docs/adr/README.md) primeiro; se o desvio não estiver registrado em lugar nenhum, pergunte antes de uniformizar.
 
 Receitas: evento, command e agregado dentro de um serviço existente em [`repos/order/docs/08-recipes.md`](./repos/order/docs/08-recipes.md); criar um serviço participante novo em [`docs/recipes/novo-servico-participante.md`](./docs/recipes/novo-servico-participante.md).
 
-O `api-gateway` **não** segue esse padrão: é apenas um BFF GraphQL que delega ao `order` via gRPC (contratos em `repos/contracts/`). Nunca adicionar domínio, Prisma, RabbitMQ ou CQRS nele.
+O `api-gateway` **não** segue esse padrão: é apenas um BFF GraphQL que delega ao `order`, `auth` e `payment` via gRPC (contratos em `repos/contracts/`). Nunca adicionar domínio, Prisma, RabbitMQ ou CQRS nele.
 
 ## O que **não** fazer
 
