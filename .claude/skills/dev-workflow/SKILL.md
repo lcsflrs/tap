@@ -30,8 +30,8 @@ Applies in every phase, to you and to what you relay from subagents.
 Every load-bearing claim, recommendation, assumption and decision carries a confidence and its basis. Load-bearing means: if it is wrong, what gets built or what the developer decides changes.
 
 ```
-<claim> (85, read: player.cpp:1210, not run)
-→ 100: die with a test character inside the zone and check what the corpse holds
+A duplicate order.payment-requested debits the wallet only once (85, read: the payment consumer's dedupe by eventId, not run)
+→ 100: publish the same envelope twice to tap-eda.events and check the wallet balance changed once
 ```
 
 - The number is 0-100. The basis is one of `ran` (you executed or observed it), `read` (you read the source, name it), `inferred`, `assumed`.
@@ -83,7 +83,7 @@ Keep a task list with one item per step. Until the Handover, end a turn only to 
 |---|---|---|---|
 | small | One sensible approach, a handful of files, no data, schema or protocol change | None. The Brief is the design | 1: `reviewer` on the diff |
 | standard | Everything else | One file: the plan, with the design as its first section | 2: `reviewer` on the plan, `final-reviewer` on the change |
-| large | Two or more of: a schema migration, a client/server protocol change, more than about ten tasks, a real choice between architectures | Same one file, design section first | 2, same as standard |
+| large | Two or more of: a Prisma migration, a change to a gRPC contract in repos/contracts or to an event's payload, a new saga step or compensation, more than about ten tasks, a real choice between architectures | Same one file, design section first | 2, same as standard |
 
 A third dispatch, a `reviewer` on the fix diff, is added only when the review of the change found something that had to be fixed.
 
@@ -141,6 +141,6 @@ Stop and ask in two cases only. The first: something under "Settled with you" ha
 
 1. Only the developer can answer it.
 2. Your best answer is under 70.
-3. A wrong answer is expensive: more than about an hour of rework, or something that leaves your branch (players' saved data, a live server, a shared remote).
+3. A wrong answer is expensive: more than about an hour of rework, or something that leaves your branch (data in a shared database, messages already published to RabbitMQ, a shared remote).
 
 Before you stop, finish every step that does not depend on the answer. Then ask in one message, in the Asking format from Talk. An action that the developer's standing rules gate (pushing, posting, deleting, deploying) is never yours to decide: it goes to the Handover as a next step.
