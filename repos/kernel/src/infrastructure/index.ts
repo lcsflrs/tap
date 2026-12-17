@@ -1,5 +1,7 @@
 export { AllExceptionsFilter } from './filters/all-exceptions.filter';
 export { PrismaDomainEventStore } from './events/prisma-domain-event.store';
+export { OutboxEventTimeline } from './outbox/outbox-event-timeline';
+export { OutboxEventTimelineResolver } from './outbox/outbox-event-timeline.resolver';
 export { OutboxModule } from './outbox/outbox.module';
 export { OutboxWorkerService } from './outbox/outbox-worker.service';
 export { PrismaOutbox } from './outbox/prisma-outbox';

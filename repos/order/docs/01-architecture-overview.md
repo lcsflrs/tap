@@ -69,7 +69,7 @@ Os passos 2–5 são idênticos em `payment` e `inventory`; só o passo 6 é exc
 5. **Valores monetários em centavos (`Cents`)**; identificadores envelopados em `Id`.
 6. **Não publicar direto no broker a partir do handler.** Sempre passar pela outbox. A única classe que fala com RabbitMQ no write-path é o `OutboxWorkerService`.
 7. **Correlation ID é gerado uma vez por fluxo** no publisher (ou recebido do consumidor), retornado ao cliente e propagado em todos os eventos subsequentes daquele fluxo.
-8. **Read-path simples:** queries GraphQL podem ler direto do Prisma (ex.: `eventTimeline`), sem passar pelo CQRS.
+8. **Read-path simples:** queries GraphQL podem ler direto do Prisma, sem passar pelo CQRS (ex.: `eventTimeline` em payment e inventory, pelo `OutboxEventTimelineResolver` do kernel; o order passa pelo `QueryBus`).
 
 ## Stack (versões relevantes)
 

@@ -3,35 +3,35 @@ import { Field, GraphQLISODateTime, Int, ObjectType } from '@nestjs/graphql';
 @ObjectType()
 export class EventLogEntry {
   @Field()
-  eventId: string;
+  eventId!: string;
 
   @Field()
-  eventType: string;
+  eventType!: string;
 
   @Field(() => Int)
-  eventVersion: number;
+  eventVersion!: number;
 
   @Field()
-  producer: string;
+  producer!: string;
 
   @Field()
-  correlationId: string;
+  correlationId!: string;
 
-  @Field({ nullable: true })
-  causationId: string | null;
+  @Field(() => String, { nullable: true })
+  causationId!: string | null;
 
   @Field(() => GraphQLISODateTime)
-  occurredAt: Date;
+  occurredAt!: Date;
 
   @Field(() => String, { description: 'Payload do evento serializado em JSON' })
-  payloadJson: string;
+  payloadJson!: string;
 
   @Field(() => String, {
     nullable: true,
     description: 'Metadata serializada em JSON',
   })
-  metadataJson: string | null;
+  metadataJson!: string | null;
 
-  @Field({ nullable: true })
-  orderId: string | null;
+  @Field(() => String, { nullable: true })
+  orderId!: string | null;
 }
