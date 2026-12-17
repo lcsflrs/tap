@@ -26,8 +26,7 @@ repos/order/                       # layout idêntico em payment e inventory
 │   │   ├── application.module.ts  # Agrega módulos de aplicação
 │   │   ├── event-log/             # Read-path da timeline de eventos
 │   │   │   ├── event-log.module.ts
-│   │   │   ├── queries/           # `event-timeline.handler.ts` (@QueryHandler)
-│   │   │   └── dto/               # DTOs usados por resolvers de leitura que vivem em infra (é permitido)
+│   │   │   └── queries/           # `event-timeline.handler.ts` (@QueryHandler; delega ao `OutboxEventTimeline` do kernel, de onde vem o DTO `EventLogEntry`)
 │   │   ├── saga/                  # Só no `order`: orquestração da saga
 │   │   │   ├── saga.module.ts
 │   │   │   ├── commands/          # Um handler por transição (`advance-saga-on-*`, `complete-order`, ...)

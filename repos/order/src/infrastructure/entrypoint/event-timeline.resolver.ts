@@ -1,7 +1,7 @@
 import { QueryBus } from '@nestjs/cqrs';
 import { Args, Query, Resolver } from '@nestjs/graphql';
 import { EventTimelineQuery } from 'src/application/event-log/queries/event-timeline.handler';
-import { EventLogEntry } from '../../application/event-log/dto/event-log-entry.model';
+import { EventLogEntry } from '@tap/kernel/application';
 
 @Resolver()
 export class EventTimelineResolver {

@@ -7,6 +7,7 @@ export {
   newCorrelationId,
   parseDomainEventEnvelope,
 } from './@shared/domain-event.envelope';
+export { EventLogEntry } from './@shared/event-log-entry.model';
 export {
   DomainEventPublisher,
   DomainEventSource,

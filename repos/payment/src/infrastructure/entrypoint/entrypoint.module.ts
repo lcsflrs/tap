@@ -3,7 +3,10 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { ApplicationModule } from '../../application/application.module';
 import { InfrastructureModule } from '../infrastructure.module';
 import { PaymentPrismaModule } from '../prisma/prisma-kernel.module';
-import { EventTimelineResolver } from './event-timeline.resolver';
+import {
+  OutboxEventTimeline,
+  OutboxEventTimelineResolver,
+} from '@tap/kernel/infrastructure';
 import { WalletGrpcController } from './wallet.grpc-controller';
 
 @Module({
@@ -14,6 +17,6 @@ import { WalletGrpcController } from './wallet.grpc-controller';
     ApplicationModule,
   ],
   controllers: [WalletGrpcController],
-  providers: [EventTimelineResolver],
+  providers: [OutboxEventTimelineResolver, OutboxEventTimeline],
 })
 export class EntrypointModule {}

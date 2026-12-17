@@ -1,6 +1,24 @@
-import { Args, Query, Resolver } from '@nestjs/graphql';
-import { EventLogEntry } from '../../application/event-log/dto/event-log-entry.model';
-import { PrismaClient } from '../../../generated/prisma/client';
+import { Inject, Injectable } from '@nestjs/common';
+import { EventLogEntry } from '../../application/@shared/event-log-entry.model';
+import { KERNEL_PRISMA_CLIENT } from '../prisma/prisma.tokens';
+
+type OutboxTimelineRow = {
+  id: string;
+  routingKey: string;
+  correlationId: string;
+  causationId: string | null;
+  createdAt: Date;
+  envelope: unknown;
+};
+
+type OutboxTimelineClient = {
+  messageOutbox: {
+    findMany: (args: {
+      where: { correlationId: string };
+      orderBy: { createdAt: 'asc' };
+    }) => Promise<OutboxTimelineRow[]>;
+  };
+};
 
 type PublishedEnvelope = {
   eventId?: string;
@@ -14,17 +32,19 @@ type PublishedEnvelope = {
   metadata?: Record<string, unknown>;
 };
 
-@Resolver()
-export class EventTimelineResolver {
-  constructor(private readonly prisma: PrismaClient) {}
+/**
+ * Leitura de debug do fluxo: os eventos que o serviço enfileirou no outbox
+ * para um `correlationId`, em ordem cronológica. Alimenta a query
+ * `eventTimeline` de cada serviço.
+ */
+@Injectable()
+export class OutboxEventTimeline {
+  constructor(
+    @Inject(KERNEL_PRISMA_CLIENT)
+    private readonly prisma: OutboxTimelineClient,
+  ) {}
 
-  @Query(() => [EventLogEntry], {
-    description:
-      'Lista eventos do fluxo em ordem cronológica a partir do outbox (correlationId)',
-  })
-  async eventTimeline(
-    @Args('correlationId') correlationId: string,
-  ): Promise<EventLogEntry[]> {
+  async byCorrelationId(correlationId: string): Promise<EventLogEntry[]> {
     const rows = await this.prisma.messageOutbox.findMany({
       where: { correlationId },
       orderBy: { createdAt: 'asc' },

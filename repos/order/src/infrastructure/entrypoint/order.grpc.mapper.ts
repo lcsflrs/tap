@@ -8,7 +8,7 @@ import type {
   OrderStatusProto,
 } from '@tap/contracts/order/v1';
 import type { CreatedOrderResult } from 'src/application/order/commands/create-order.handler';
-import { EventLogEntry } from 'src/application/event-log/dto/event-log-entry.model';
+import { EventLogEntry } from '@tap/kernel/application';
 import { CreateOrderInput } from 'src/application/order/dto/create-order.input';
 import { OrderModel } from 'src/application/order/dto/order.model';
 export function mapProtoToCreateOrderInput(

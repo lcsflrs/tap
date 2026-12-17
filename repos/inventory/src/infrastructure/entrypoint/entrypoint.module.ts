@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { InventoryPrismaModule } from '../prisma/prisma-kernel.module';
-import { EventTimelineResolver } from './event-timeline.resolver';
+import {
+  OutboxEventTimeline,
+  OutboxEventTimelineResolver,
+} from '@tap/kernel/infrastructure';
 
 @Module({
   imports: [InventoryPrismaModule],
-  providers: [EventTimelineResolver],
+  providers: [OutboxEventTimelineResolver, OutboxEventTimeline],
 })
 export class EntrypointModule {}

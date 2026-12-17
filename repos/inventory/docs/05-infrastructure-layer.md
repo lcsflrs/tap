@@ -13,7 +13,7 @@ Os adapters `PrismaDomainEventStore`, `PrismaOutbox`, `PrismaProcessedInboundEve
 ## Entrypoints
 
 - **Sem gRPC.** O `inventory` não é chamado sincronamente por ninguém: sua única interface externa é a fila. O GraphQL em `:4004` existe para a query `health` (que o `realtime` faz poll) e para `eventTimeline`, usada em debug.
-- `EventTimelineResolver` injeta o `PrismaClient` gerado direto (não o `PrismaService`) e lê `messageOutbox` por `correlationId`. É read-path puro, fora de transação — permitido pela regra de camada.
+- `eventTimeline` vem do kernel: o `EntrypointModule` registra `OutboxEventTimelineResolver` e `OutboxEventTimeline`, que lê `messageOutbox` por `correlationId` pelo `KERNEL_PRISMA_CLIENT`. É read-path puro, fora de transação — permitido pela regra de camada.
 
 ## Consumers
 

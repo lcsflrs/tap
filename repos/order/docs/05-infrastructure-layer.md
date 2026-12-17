@@ -48,7 +48,7 @@ Padrão: registrar a implementação concreta como provider e usar `useExisting`
 - `@Injectable()` com ciclo `OnModuleInit`/`OnModuleDestroy`.
 - Usa `@prisma/adapter-pg` (driver adapter). `DATABASE_URL` é obrigatório (carregado via `dotenv/config` no `main.ts`).
 - Expõe `readonly client: PrismaClient`.
-- Queries de leitura podem usar `prisma.client` direto em resolvers (ver `EventTimelineResolver`). Escritas passam pelo `TransactionHost`.
+- Queries de leitura podem usar o client fora do `TransactionHost` (ver `OutboxEventTimeline` no kernel, que alimenta `eventTimeline`). Escritas passam pelo `TransactionHost`.
 
 ### `PrismaModule`
 

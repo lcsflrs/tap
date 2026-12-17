@@ -5,8 +5,8 @@ Pacote compartilhado com o scaffolding EDA canônico dos serviços de write-mode
 ## O que entra
 
 - **domain/** — value objects (`Id`, `Cents`), `AggregateRoot`, portas (`DomainEventStore`, `Outbox`, `ProcessedInboundEventRepository`), `DomainEvent`
-- **application/** — envelope de integração (`buildDomainEventEnvelope`, `parseDomainEventEnvelope`) e `DomainEventPublisher`
-- **infrastructure/** — adapters Prisma (outbox, event store, dedupe), `OutboxWorkerService`, `RabbitmqService`, `PrismaModule`, `AllExceptionsFilter`
+- **application/** — envelope de integração (`buildDomainEventEnvelope`, `parseDomainEventEnvelope`), `DomainEventPublisher` e o DTO `EventLogEntry` da query `eventTimeline`
+- **infrastructure/** — adapters Prisma (outbox, event store, dedupe), `OutboxEventTimeline` (leitura do outbox por `correlationId`) e seu `OutboxEventTimelineResolver`, `OutboxWorkerService`, `RabbitmqService`, `PrismaModule`, `AllExceptionsFilter`
 
 ## O que **não** entra
 
@@ -14,7 +14,7 @@ Pacote compartilhado com o scaffolding EDA canônico dos serviços de write-mode
 - `routing-keys.ts` — cada serviço declara as chaves que conhece
 - `*.event.ts` / `*.payload.ts` específicos de contexto
 - Handlers CQRS, consumers, saga
-- `@core/main.ts`, `app.module.ts`, entrypoints GraphQL/gRPC
+- `@core/main.ts`, `app.module.ts`, entrypoints GraphQL/gRPC. Exceção: o `OutboxEventTimelineResolver`, idêntico em todo serviço que o usa (payment, inventory); o order mantém resolver próprio, via `QueryBus`
 
 ## Uso
 
