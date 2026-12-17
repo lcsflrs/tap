@@ -27,7 +27,7 @@ A ausência não é teórica — cada defeito abaixo está no `main` e teria sid
 | `repos/order/package.json` com `"name": "api-gateway"` | build de workspace |
 | Suíte do inventory quebrada (`id.ts` importa `bun`, Jest não resolve) | `test` |
 | `test:e2e` em 5 serviços apontando para `test/jest-e2e.json` inexistente | `test` |
-| `start:prod` apontando para `dist/src/@core/main.js` (build emite `dist/@core/main.js`) | build + smoke |
+| `start:prod` de order e payment apontando para `dist/@core/main.js` (build emite `dist/src/@core/main.js`; corrigido na US-02) | build + smoke |
 | `@tap/contracts` obsoleto nos `bun.lock` sem `package.json` correspondente | `install --frozen-lockfile` |
 
 Esta é a US de maior alavancagem do backlog para o objetivo de padronização: é o único mecanismo que dá feedback a um agente autônomo quando o humano não está na sala.
