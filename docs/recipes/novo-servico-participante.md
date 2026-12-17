@@ -37,7 +37,7 @@ Um arquivo novo em `src/domain/@shared/`, `src/application/@shared/domain-event.
     "build": "prisma generate && nest build",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/@core/main.js",
+    "start:prod": "node dist/src/@core/main.js",
     "lint": "eslint \"src/**/*.ts\"",
     "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "format:check": "prettier --check --no-error-on-unmatched-pattern \"src/**/*.ts\"",
@@ -57,7 +57,7 @@ Depois: **`bun install` na raiz** (nunca dentro de `repos/<serviço>`; o lockfil
 
 ### tsconfig
 
-Copie `repos/inventory/tsconfig.json`. Ele já resolve `src/...` como caminho absoluto e aponta o `outDir` para `dist/`.
+Copie `repos/inventory/tsconfig.json`. Ele já resolve `src/...` como caminho absoluto e aponta o `outDir` para `dist/`. No `tsconfig.build.json`, fixe `"rootDir": "."`: o build compila também o Prisma Client em `generated/`, fora de `src/`, e o `start:prod` acima depende do `main.js` sair em `dist/src/@core/`.
 
 ---
 
